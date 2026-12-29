@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Events | Rio de Janeiro Bukoba</title>
+  <meta name="description" content="Upcoming events, announcements and the event archive at Rio de Janeiro, Hamugembe, Bukoba, Kagera, Tanzania.">
+  <meta name="theme-color" content="#070608">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="events.html">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Rio de Janeiro Bukoba">
+  <meta property="og:title" content="Events | Rio de Janeiro Bukoba">
+  <meta property="og:description" content="The calendar and archive of events at Rio de Janeiro in Bukoba, Tanzania.">
+  <meta property="og:image" content="assets/images/hero.webp">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="icon" type="image/png" href="assets/images/favicon.png">
+  <link rel="preload" href="assets/fonts/syne-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/cormorant-garamond-500-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/manrope-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/images/gallery-5.webp" as="image" fetchpriority="high">
+  <link rel="stylesheet" href="assets/fonts/fonts.css">
+  <link rel="stylesheet" href="assets/css/styles.css">
+  <link rel="stylesheet" href="assets/css/pages.css">
+  <script>document.documentElement.classList.add('js');</script>
+</head>
+<body data-page="events">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div data-site-header></div>
+
+  <main id="main">
+    <!-- ==================== PAGE BANNER ==================== -->
+    <section class="page-hero">
+      <div class="page-hero-media">
+        <img src="assets/images/gallery-5.webp" alt="Guests gathered under warm golden light inside a nightlife venue" width="1200" height="900" fetchpriority="high" decoding="async">
+      </div>
+      <div class="page-hero-scrim" aria-hidden="true"></div>
+      <div class="page-hero-grain" aria-hidden="true"></div>
+      <div class="container page-hero-inner">
+        <p class="eyebrow"><span class="breadcrumb"><a href="index.html">Home</a><i>/</i><span>Events</span></span></p>
+        <h1 class="page-title">The <em>Events</em> Calendar</h1>
+        <p class="page-lead">
+          Announcements for nights ahead, and a home for the memories made at Rio de Janeiro in Bukoba. Confirmed dates, posters and photographs are published here as they become available.
+        </p>
+      </div>
+    </section>
+
+    <!-- ==================== UPCOMING EVENTS ==================== -->
+    <section class="section section-upcoming" id="upcoming">
+      <div class="container">
+        <div class="section-head section-head--compact" data-reveal>
+          <div class="section-head-main">
+            <p class="eyebrow"><span class="eyebrow-index">01</span> Ahead</p>
+            <h2 class="section-title">Upcoming <em>Events</em></h2>
+          </div>
+          <p class="section-intro">
+            Event posters, titles, dates, times, artist details, reservations and full event information will appear here once confirmed.
+          </p>
+        </div>
+
+        <div id="upcoming-events-grid" class="events-grid" aria-live="polite"></div>
+
+        <!-- ╔══════════════════════════════════════════════════════════════════════════════════╗
+             ║   MANUAL EVENTS  ·  ADD YOUR OWN EVENTS HERE  (this editing block is hidden)        ║
+             ╚══════════════════════════════════════════════════════════════════════════════════╝
+
+             HOW TO ADD AN EVENT
+             1. Put your poster image inside the  assets/images/  folder.
+             2. Copy the whole block that starts with  START MANUAL EVENT  and ends with
+                END MANUAL EVENT  (it is the example template just below).
+             3. Paste it directly BELOW that example, i.e. just above the marker that says
+                PASTE NEW EVENTS ABOVE THIS LINE.
+             4. In your new copy, change the title, date, time, description, image path,
+                alt text and ticket URL. Replace every PASTE ... placeholder.
+             5. Save events.html and reload the website.
+
+             IMPORTANT
+             • Every event MUST have its own GET TICKETS link: the exact URL you paste in
+               href="..." is the URL visitors go to. Never paste the same link twice by
+               mistake, and never leave PASTE_TICKET_URL_HERE in a real event.
+             • Cards that still contain PASTE placeholders, or that have no real ticket
+               link, are NOT shown on the website. Nothing is generated automatically.
+             • Pasted events appear in "Upcoming Events" above, earliest date first. The
+               first 3 also appear in "Featured Events" on index.html.
+             • Do not delete the two marker comments (PASTE NEW EVENTS BELOW / ABOVE).
+             • Full instructions: MANUAL-EVENTS-GUIDE.md
+        -->
+
+        <template id="manual-events" class="manual-events-source">
+
+          <!-- ▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼  PASTE NEW EVENTS BELOW THIS LINE  ▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼ -->
+
+          <!-- START MANUAL EVENT · example template: copy from here, paste below, then replace every PASTE placeholder.
+               • poster  → put your image in assets/images/ and paste its path in src="..."
+               • alt     → describe the poster for screen readers and search engines
+               • date    → visible text between <time ...> and </time>, e.g. 31 December 2026
+                           datetime="YYYY-MM-DD" → the SAME date written as 2026-12-31 (sets the order)
+               • time    → e.g. 20:00 – 02:00
+               • ticket  → the exact ticket URL for THIS event (external links start with https://)
+          -->
+          <article class="manual-event-card">
+            <div class="event-poster">
+              <img src="assets/images/PASTE-YOUR-POSTER-HERE.jpg" alt="Event poster for PASTE EVENT TITLE HERE" loading="lazy" decoding="async">
+            </div>
+
+            <div class="event-body manual-event-info">
+              <div class="event-meta">
+                <span class="event-tag">Event</span>
+                <time datetime="YYYY-MM-DD">PASTE EVENT DATE HERE</time>
+              </div>
+
+              <h3>PASTE EVENT TITLE HERE</h3>
+
+              <p class="event-time">PASTE EVENT TIME HERE</p>
+
+              <p class="event-description">PASTE A SHORT EVENT DESCRIPTION HERE.</p>
+
+              <a href="PASTE_TICKET_URL_HERE" class="btn btn-gold event-ticket-btn" target="_blank" rel="noopener noreferrer">GET TICKETS</a>
+            </div>
+          </article>
+          <!-- END MANUAL EVENT -->
+
+          <!-- ▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲  PASTE NEW EVENTS ABOVE THIS LINE  ▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲ -->
+
+        </template>
+      </div>
+    </section>
+
+    <!-- ==================== PAST EVENTS ==================== -->
+    <section class="section section-past" id="past-events">
+      <div class="container">
+        <div class="section-head section-head--editorial" data-reveal>
+          <div class="section-head-main">
+            <p class="eyebrow"><span class="eyebrow-index">02</span> The Archive</p>
+            <h2 class="section-title section-title--contrast"><span class="serif-lead">Past</span> Events</h2>
+          </div>
+          <p class="section-intro">
+            Posters, photographs and stories from previous nights at Rio de Janeiro. Select an event to open its photo gallery.
+          </p>
+        </div>
+
+        <div class="events-divider" aria-hidden="true"><span>Memories from Bukoba</span><i></i><span>Rio de Janeiro</span></div>
+
+        <div id="past-events-grid" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- ==================== EVENT ENQUIRIES ==================== -->
+    <section class="section section--alt section--tight">
+      <div class="container">
+        <div class="cta-band" data-reveal>
+          <div>
+            <p class="eyebrow"><span class="eyebrow-rule" aria-hidden="true"></span> Event Enquiries</p>
+            <h2>Planning a night <em>with us?</em></h2>
+            <p>For event announcements, reservations or private enquiries, get in touch directly on WhatsApp or follow our official Instagram for confirmed news.</p>
+          </div>
+          <div class="cta-band-actions">
+            <a href="#" class="btn btn-gold" data-wa="events" target="_blank" rel="noopener noreferrer">Enquire on WhatsApp</a>
+            <a href="#" class="btn btn-outline" data-instagram target="_blank" rel="noopener noreferrer">Instagram</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div data-site-footer></div>
+
+  <!-- ==================== LIGHTBOX ==================== -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Gallery image viewer" hidden>
+    <div class="lightbox-backdrop" data-close-lightbox></div>
+    <div class="lightbox-inner">
+      <div class="lightbox-top">
+        <span class="lightbox-counter" id="lightbox-counter">01 / 01</span>
+        <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close image viewer">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" stroke="currentColor" stroke-width="1.5"/></svg>
+        </button>
+      </div>
+      <div class="lightbox-stage">
+        <button type="button" class="lightbox-nav lightbox-prev" id="lightbox-prev" aria-label="Previous image">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="1.5"/></svg>
+        </button>
+        <figure class="lightbox-figure">
+          <img id="lightbox-img" alt="">
+          <figcaption id="lightbox-caption"></figcaption>
+        </figure>
+        <button type="button" class="lightbox-nav lightbox-next" id="lightbox-next" aria-label="Next image">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="1.5"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== EVENT DETAILS DIALOG ==================== -->
+  <div class="modal" id="event-modal" role="dialog" aria-modal="true" aria-labelledby="event-modal-title" hidden>
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-panel">
+      <button type="button" class="modal-close" id="modal-close" aria-label="Close event details">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" stroke="currentColor" stroke-width="1.5"/></svg>
+      </button>
+      <div id="event-modal-body"></div>
+    </div>
+  </div>
+
+  <script src="assets/js/content.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script src="assets/js/manual-events.js"></script>
+  <script src="assets/js/main.js"></script>
+  <script src="assets/js/rio-store.js"></script>
+  <script src="assets/js/event-bridge.js"></script>
+</body>
+</html>

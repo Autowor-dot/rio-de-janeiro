@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Event Management Dashboard | Rio de Janeiro Bukoba</title>
+  <meta name="description" content="Rio de Janeiro administrator dashboard for events, ticket inventory, orders, manual orders, check-in, public event links and QR codes.">
+  <meta name="theme-color" content="#070608">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/png" href="assets/images/favicon.png">
+  <link rel="preload" href="assets/fonts/syne-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/manrope-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/fonts/fonts.css">
+  <link rel="stylesheet" href="assets/css/styles.css">
+  <link rel="stylesheet" href="assets/css/pages.css">
+  <link rel="stylesheet" href="assets/css/admin.css">
+</head>
+<body class="admin-page">
+  <div class="admin-shell" id="admin-shell">
+    <div class="admin-sidebar-scrim" id="admin-sidebar-scrim" aria-hidden="true"></div>
+
+    <aside class="admin-sidebar" aria-label="Administrator navigation">
+      <div class="sidebar-brand">
+        <img src="assets/images/logo.png" alt="Rio de Janeiro" width="452" height="463">
+        <div class="sidebar-brand-text">
+          <b>Rio de Janeiro</b>
+          <span>Event Studio</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Dashboard sections">
+        <button type="button" class="sidebar-link is-active" data-view="overview">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="7" height="7" stroke="currentColor" stroke-width="1.5"/><rect x="14" y="3" width="7" height="7" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="14" width="7" height="7" stroke="currentColor" stroke-width="1.5"/><rect x="14" y="14" width="7" height="7" stroke="currentColor" stroke-width="1.5"/></svg>
+          Overview
+        </button>
+        <button type="button" class="sidebar-link" data-view="events">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="16" stroke="currentColor" stroke-width="1.5"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.5"/></svg>
+          Manage Events
+        </button>
+        <button type="button" class="sidebar-link" data-view="create">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="1.5"/></svg>
+          Create Event
+        </button>
+        <button type="button" class="sidebar-link" data-view="tickets">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4V8Z" stroke="currentColor" stroke-width="1.5"/><path d="M12 6v12" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 2"/></svg>
+          Ticket Categories
+        </button>
+        <button type="button" class="sidebar-link" data-view="orders">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 3h12l2 4v14H4V7l2-4Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M4 8h16M9 12h6M9 16h4" stroke="currentColor" stroke-width="1.5"/></svg>
+          Orders
+        </button>
+        <button type="button" class="sidebar-link" data-view="manual">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3.5" stroke="currentColor" stroke-width="1.5"/><path d="M2.5 20c.6-3.4 3.2-5.3 6.5-5.3s5.9 1.9 6.5 5.3M19 7v6M16 10h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          Manual Order
+        </button>
+        <button type="button" class="sidebar-link" data-view="links">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="7" height="7" stroke="currentColor" stroke-width="1.5"/><rect x="14" y="3" width="7" height="7" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="14" width="7" height="7" stroke="currentColor" stroke-width="1.5"/><path d="M14 17.5h7M17.5 14v7" stroke="currentColor" stroke-width="1.5"/></svg>
+          Event Links &amp; QR Codes
+        </button>
+        <a class="sidebar-link" href="verify.html">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M20 8V5a1 1 0 0 0-1-1h-3M4 16v3a1 1 0 0 0 1 1h3M20 16v3a1 1 0 0 1-1 1h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="m8.5 12.5 2.4 2.4 4.6-5.3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Ticket Check-In
+        </a>
+        <button type="button" class="sidebar-link" data-view="settings">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="1.5"/></svg>
+          Settings
+        </button>
+        <button type="button" class="sidebar-link sidebar-link--logout" id="logout-btn">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M15 8l4 4-4 4M8 12h11" stroke="currentColor" stroke-width="1.5"/></svg>
+          Logout
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <span class="demo-badge"><i id="system-dot"></i> <span id="system-badge-label">Shared Ticketing Backend</span></span>
+        <small id="system-foot-note">Events, inventory and orders are stored on the ticketing server so every visitor sees the same live data.</small>
+        <a href="index.html">← View public website</a>
+      </div>
+    </aside>
+
+    <div class="admin-main">
+      <header class="admin-topbar">
+        <button type="button" class="adm-icon-btn admin-sidebar-toggle" id="admin-sidebar-toggle" aria-label="Open dashboard menu" aria-expanded="false" aria-controls="admin-shell">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.6"/></svg>
+        </button>
+        <div class="topbar-heading">
+          <div class="topbar-eyebrow">Rio de Janeiro · Hamugembe, Bukoba</div>
+          <div class="topbar-title" id="topbar-title">Overview</div>
+        </div>
+        <div class="topbar-actions">
+          <a href="events.html" class="adm-btn adm-btn--outline adm-btn--sm">Public Events</a>
+          <button type="button" class="adm-btn adm-btn--gold adm-btn--sm" data-go="create">+ New Event</button>
+        </div>
+      </header>
+
+      <main class="admin-content" id="admin-content">
+        <!-- ==================== OVERVIEW ==================== -->
+        <section class="admin-view" id="view-overview" aria-labelledby="overview-heading">
+          <div class="view-head">
+            <div>
+              <h2 id="overview-heading">Overview</h2>
+              <p>Live figures from the shared ticketing server. Revenue counts only payments verified by Snippe — complimentary tickets are tracked separately.</p>
+            </div>
+            <div class="view-actions">
+              <button type="button" class="adm-btn adm-btn--outline" data-go="orders">View Orders</button>
+              <button type="button" class="adm-btn adm-btn--gold" data-go="create">Create Event</button>
+            </div>
+          </div>
+          <div id="overview-system"></div>
+          <div class="stats-grid stats-grid--wide" id="overview-stats"></div>
+          <div class="admin-panel">
+            <div class="panel-head">
+              <span class="panel-title">Recently Created Events</span>
+              <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm" data-go="events">Manage all →</button>
+            </div>
+            <div class="panel-body" id="overview-recent"></div>
+          </div>
+        </section>
+
+        <!-- ==================== MANAGE EVENTS ==================== -->
+        <section class="admin-view" id="view-events" aria-labelledby="events-heading" hidden>
+          <div class="view-head">
+            <div>
+              <h2 id="events-heading">Manage Events</h2>
+              <p>Search, filter, edit, publish, unpublish, preview or delete events. Changes appear on the public Events page immediately after publishing.</p>
+            </div>
+            <div class="view-actions">
+              <button type="button" class="adm-btn adm-btn--gold" data-go="create">+ Create Event</button>
+            </div>
+          </div>
+          <div class="toolbar">
+            <div class="search-field">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6" stroke="currentColor" stroke-width="1.6"/><path d="m16 16 5 5" stroke="currentColor" stroke-width="1.6"/></svg>
+              <input type="search" class="field-input" id="event-search" placeholder="Search by title, venue or category…" aria-label="Search events">
+            </div>
+            <div class="filter-pills" role="group" aria-label="Filter events">
+              <button type="button" class="filter-pill is-active" data-event-filter="all" aria-pressed="true">All</button>
+              <button type="button" class="filter-pill" data-event-filter="upcoming" aria-pressed="false">Upcoming</button>
+              <button type="button" class="filter-pill" data-event-filter="past" aria-pressed="false">Past</button>
+              <button type="button" class="filter-pill" data-event-filter="draft" aria-pressed="false">Draft</button>
+              <button type="button" class="filter-pill" data-event-filter="published" aria-pressed="false">Published</button>
+            </div>
+          </div>
+          <div class="admin-panel">
+            <div class="panel-body" id="events-table-wrap"></div>
+          </div>
+        </section>
+
+        <!-- ==================== CREATE / EDIT EVENT ==================== -->
+        <section class="admin-view" id="view-create" aria-labelledby="create-heading" hidden>
+          <div class="view-head">
+            <div>
+              <h2 id="create-heading">Create Event</h2>
+              <p id="create-sub">Add event details, ticket categories and optional manual payment information.</p>
+            </div>
+            <div class="view-actions">
+              <button type="button" class="adm-btn adm-btn--ghost" id="cancel-edit-btn" hidden>Cancel Editing</button>
+            </div>
+          </div>
+
+          <form id="event-form" novalidate>
+            <div class="form-errors" id="form-errors" role="alert"></div>
+
+            <div class="form-section">
+              <div class="form-section-head">
+                <h3>01 · Event Information</h3>
+                <span>Required fields marked *</span>
+              </div>
+              <div class="form-section-body form-grid">
+                <div class="form-field form-col-full">
+                  <label class="field-label" for="ev-title">Event Title <span class="req">*</span></label>
+                  <input class="field-input" id="ev-title" name="title" maxlength="120" placeholder="e.g. Rio Summer Night" required>
+                  <span class="field-error" data-error-for="title"></span>
+                  <span class="field-hint" id="ev-slug-hint">A unique URL-safe event ID is generated automatically from the title.</span>
+                </div>
+                <div class="form-field form-col-full">
+                  <label class="field-label" for="ev-description">Event Description <span class="req">*</span></label>
+                  <textarea class="field-textarea" id="ev-description" name="description" maxlength="2000" placeholder="Describe the event for guests…" required></textarea>
+                  <span class="field-error" data-error-for="description"></span>
+                </div>
+                <div class="form-field">
+                  <label class="field-label" for="ev-poster">Event Poster / Image</label>
+                  <input class="file-input" type="file" id="ev-poster" accept="image/png,image/jpeg,image/webp">
+                  <span class="field-hint">JPG, PNG or WebP (max 8 MB). Stored on the ticketing server and optimised automatically.</span>
+                  <span class="field-error" data-error-for="poster"></span>
+                  <div class="poster-preview-wrap" id="poster-preview-wrap" hidden>
+                    <img class="poster-preview" id="ev-poster-preview" alt="Selected event poster preview">
+                    <div>
+                      <strong style="font-size:.8125rem">Poster selected</strong>
+                      <p>Displayed on event cards and the public event page. Aspect ratio is preserved.</p>
+                      <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm" id="remove-poster-btn">Remove image</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="form-field">
+                  <label class="field-label" for="ev-poster-alt">Poster Alt Text</label>
+                  <input class="field-input" id="ev-poster-alt" maxlength="160" placeholder="Describe the image for screen readers">
+                  <span class="field-hint">Optional; defaults to the event title.</span>
+                </div>
+                <div class="form-field">
+                  <label class="field-label" for="ev-date">Event Date <span class="req">*</span></label>
+                  <input class="field-input" type="date" id="ev-date" name="date" required>
+                  <span class="field-error" data-error-for="date"></span>
+                </div>
+                <div class="form-field">
+                  <label class="field-label" for="ev-start">Starting Time <span class="req">*</span></label>
+                  <input class="field-input" type="time" id="ev-start" name="startTime" required>
+                  <span class="field-error" data-error-for="startTime"></span>
+                </div>
+                <div class="form-field">
+                  <label class="field-label" for="ev-end">Ending Time <span class="req" style="opacity:0">(optional)</span></label>
+                  <input class="field-input" type="time" id="ev-end" name="endTime">
+                </div>
+                <div class="form-field">
+                  <label class="field-label" for="ev-venue">Venue <span class="req">*</span></label>
+                  <input class="field-input" id="ev-venue" name="venue" maxlength="160" required>
+                  <span class="field-error" data-error-for="venue"></span>
+                </div>
+                <div class="form-field">
+                  <label class="field-label" for="ev-category">Event Category</label>
+                  <select class="field-select" id="ev-category">
+                    <option value="Nightlife">Nightlife</option>
+                    <option value="Live Music">Live Music</option>
+                    <option value="Dining">Dining</option>
+                    <option value="Private Event">Private Event</option>
+                    <option value="Launch">Launch</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label class="field-label" for="ev-status">Save As</label>
+                  <select class="field-select" id="ev-status">
+                    <option value="draft">Draft (private)</option>
+                    <option value="published">Published (public)</option>
+                  </select>
+                </div>
+                <div class="form-field form-col-full">
+                  <label class="form-check">
+                    <input type="checkbox" id="ev-archive">
+                    <span>Archive as a Past Event — place this published event in the Past Events archive on the public site.</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-section">
+              <div class="form-section-head">
+                <h3>02 · Ticket Categories, Prices &amp; Inventory (TZS)</h3>
+                <button type="button" class="adm-btn adm-btn--outline adm-btn--sm" id="add-ticket-btn">+ Add Category</button>
+              </div>
+              <div class="form-section-body">
+                <div class="admin-notice">
+                  <strong>Live inventory:</strong> Normal, VIP and VVIP are editable starting examples only. Prices and quantities here are saved to the shared inventory. For categories that already have sales or reservations, total quantity can never be set below <b>sold + reserved</b>, and the server refuses unsafe changes. Existing categories keep their sales history when you edit an event.
+                </div>
+                <div class="ticket-list" id="ticket-list"></div>
+              </div>
+            </div>
+
+            <div class="form-section">
+              <div class="form-section-head">
+                <h3>03 · Manual Payment Notes (Optional, Enquiries Only)</h3>
+                <span>Not used for online checkout</span>
+              </div>
+              <div class="form-section-body form-grid">
+                <div class="form-field form-col-full">
+                  <div class="admin-notice admin-notice--gold">
+                    <strong>Online ticket payments are handled by Snippe</strong> (mobile money USSD prompt) and are enabled or disabled on the server. The notes below are optional extra information shown on the event page for enquiries only — they never confirm a payment and never issue tickets.
+                  </div>
+                </div>
+                <div class="form-field form-col-full">
+                  <label class="form-check">
+                    <input type="checkbox" id="pay-enabled">
+                    <span>Show additional manual payment notes from Rio de Janeiro on the public event page. Leave unchecked to hide this extra section.</span>
+                  </label>
+                </div>
+                <div class="form-field form-col-full">
+                  <label class="field-label" for="pay-instructions">Manual Payment Notes</label>
+                  <textarea class="field-textarea" id="pay-instructions" placeholder="Only enter instructions confirmed by Rio de Janeiro management…"></textarea>
+                </div>
+                <div class="form-field">
+                  <label class="field-label" for="pay-recipient">Payment Recipient Name</label>
+                  <input class="field-input" id="pay-recipient" maxlength="120" placeholder="Verified account holder name">
+                </div>
+                <div class="form-field">
+                  <label class="field-label" for="pay-phone">Payment Phone Number</label>
+                  <input class="field-input" id="pay-phone" maxlength="40" placeholder="+255 …">
+                </div>
+                <div class="form-field form-col-full">
+                  <label class="field-label" for="pay-method">Payment Method Label</label>
+                  <input class="field-input" id="pay-method" list="payment-method-options" maxlength="80" placeholder="e.g. M-Pesa">
+                  <datalist id="payment-method-options">
+                    <option value="M-Pesa"></option>
+                    <option value="Airtel Money"></option>
+                    <option value="Mixx by Yas"></option>
+                    <option value="HaloPesa"></option>
+                  </datalist>
+                  <span class="field-hint">Shown only inside the optional manual notes section. Tickets are issued only through verified online payment or by Rio de Janeiro staff.</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="button" class="adm-btn adm-btn--burgundy" id="save-draft-btn">Save as Draft</button>
+              <button type="button" class="adm-btn adm-btn--gold" id="save-publish-btn">Save &amp; Publish</button>
+              <span class="spacer"></span>
+              <button type="button" class="adm-btn adm-btn--outline" id="reset-form-btn">Reset Form</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- ==================== TICKET CATEGORIES / INVENTORY ==================== -->
+        <section class="admin-view" id="view-tickets" aria-labelledby="tickets-heading" hidden>
+          <div class="view-head">
+            <div>
+              <h2 id="tickets-heading">Ticket Categories &amp; Inventory</h2>
+              <p>Edit prices and total available quantities per category. Sold tickets are counted only after verified payment; reserved tickets are held for customers who are currently paying. Categories with sales or reservations can be hidden but never deleted.</p>
+            </div>
+            <div class="view-actions">
+              <button type="button" class="adm-btn adm-btn--gold" id="add-category-open">+ Add Category</button>
+            </div>
+          </div>
+          <div class="toolbar">
+            <div class="toolbar-field">
+              <label class="field-label" for="inv-event-select">Event</label>
+              <select class="field-select" id="inv-event-select"></select>
+            </div>
+            <div class="inv-summary" id="inv-summary" aria-live="polite"></div>
+          </div>
+          <div class="admin-panel">
+            <div class="panel-body" id="tickets-overview"></div>
+          </div>
+        </section>
+
+        <!-- ==================== ORDERS ==================== -->
+        <section class="admin-view" id="view-orders" aria-labelledby="orders-heading" hidden>
+          <div class="view-head">
+            <div>
+              <h2 id="orders-heading">Orders</h2>
+              <p>Every ticket order — online and admin-created — with customer details, payment status verified by Snippe, and issued tickets. Use the search box for order reference, customer name, phone, email, payment reference or event.</p>
+            </div>
+            <div class="view-actions">
+              <button type="button" class="adm-btn adm-btn--outline" id="orders-refresh-btn">Refresh</button>
+              <button type="button" class="adm-btn adm-btn--gold" data-go="manual">+ Manual Order</button>
+            </div>
+          </div>
+          <div class="toolbar">
+            <div class="search-field">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6" stroke="currentColor" stroke-width="1.6"/><path d="m16 16 5 5" stroke="currentColor" stroke-width="1.6"/></svg>
+              <input type="search" class="field-input" id="order-search" placeholder="Search orders, customers, references…" aria-label="Search orders">
+            </div>
+            <div class="order-filters">
+              <div class="filter-pills" role="group" aria-label="Filter orders by payment status">
+                <button type="button" class="filter-pill is-active" data-order-status="all" aria-pressed="true">All</button>
+                <button type="button" class="filter-pill" data-order-status="pending" aria-pressed="false">Pending</button>
+                <button type="button" class="filter-pill" data-order-status="processing" aria-pressed="false">Processing</button>
+                <button type="button" class="filter-pill" data-order-status="completed" aria-pressed="false">Completed</button>
+                <button type="button" class="filter-pill" data-order-status="failed" aria-pressed="false">Failed</button>
+                <button type="button" class="filter-pill" data-order-status="cancelled" aria-pressed="false">Cancelled</button>
+                <button type="button" class="filter-pill" data-order-status="expired" aria-pressed="false">Expired</button>
+                <button type="button" class="filter-pill" data-order-status="reversed" aria-pressed="false">Reversed</button>
+              </div>
+              <div class="filter-pills" role="group" aria-label="Filter orders by type">
+                <button type="button" class="filter-pill is-active" data-order-kind="all" aria-pressed="true">All Types</button>
+                <button type="button" class="filter-pill" data-order-kind="paid" aria-pressed="false">Paid</button>
+                <button type="button" class="filter-pill" data-order-kind="complimentary" aria-pressed="false">Complimentary</button>
+              </div>
+            </div>
+          </div>
+          <div class="admin-panel">
+            <div class="panel-body" id="orders-table-wrap"></div>
+          </div>
+        </section>
+
+        <!-- ==================== MANUAL ORDER ==================== -->
+        <section class="admin-view" id="view-manual" aria-labelledby="manual-heading" hidden>
+          <div class="view-head">
+            <div>
+              <h2 id="manual-heading">Manual Order</h2>
+              <p>Place an order for a customer from the front desk. Choose <b>Complimentary</b> to issue free admin tickets immediately, or <b>Payment Required</b> to send the customer a Snippe mobile-money prompt — a payment-required order stays pending until Snippe verifies the payment.</p>
+            </div>
+            <div class="view-actions">
+              <button type="button" class="adm-btn adm-btn--outline" data-go="orders">View Orders</button>
+            </div>
+          </div>
+          <div id="mo-result" aria-live="polite"></div>
+          <form id="manual-order-form" class="manual-order-form" novalidate>
+            <div id="mo-form-fields"></div>
+          </form>
+        </section>
+
+        <!-- ==================== LINKS & QR CODES ==================== -->
+        <section class="admin-view" id="view-links" aria-labelledby="links-heading" hidden>
+          <div class="view-head">
+            <div>
+              <h2 id="links-heading">Event Links &amp; QR Codes</h2>
+              <p>Unique public URLs and locally generated, scannable QR codes for every published event.</p>
+            </div>
+          </div>
+          <div class="admin-notice admin-notice--gold">
+            <strong>Important:</strong> These QR codes open the event’s unique public page where guests can see live availability and buy tickets. They are <strong>NOT</strong> purchased tickets or proof of payment. Purchased tickets have their own separate QR codes and are verified on the <a href="verify.html" style="color:var(--gold-light);text-decoration:underline">Ticket Check-In</a> page. URLs use this site's current origin and path, so they work on localhost and on the official domain.
+          </div>
+          <div class="qr-layout">
+            <div class="admin-panel">
+              <div class="panel-head"><span class="panel-title">Select an Event</span></div>
+              <div class="panel-body"><div class="link-event-list" id="links-list"></div></div>
+            </div>
+            <div class="qr-card" id="qr-panel"></div>
+          </div>
+        </section>
+
+        <!-- ==================== SETTINGS ==================== -->
+        <section class="admin-view" id="view-settings" aria-labelledby="settings-heading" hidden>
+          <div class="view-head">
+            <div>
+              <h2 id="settings-heading">Settings</h2>
+              <p>Confirmed business information, manual payment note placeholder and server payment status.</p>
+            </div>
+          </div>
+          <div class="admin-panel" id="settings-system-panel">
+            <div class="panel-head">
+              <span class="panel-title">System &amp; Payment Status</span>
+              <span class="panel-sub">Server configuration (read-only)</span>
+            </div>
+            <div class="panel-body" id="settings-system"></div>
+          </div>
+          <form id="settings-form" novalidate>
+            <div class="form-section">
+              <div class="form-section-head">
+                <h3>Official Business Information</h3>
+                <span>Confirmed defaults</span>
+              </div>
+              <div class="form-section-body form-grid">
+                <div class="form-field form-col-full">
+                  <div class="admin-notice">
+                    <strong>Protection:</strong> These values come from the confirmed site configuration. To change any of them here, tick the confirmation box below. Unconfirmed edits are not applied. The public website's official contact details and links remain governed by <code>assets/js/content.js</code>.
+                  </div>
+                  <label class="form-check">
+                    <input type="checkbox" id="set-confirm-official">
+                    <span>I confirm that any changes to the official business details below are verified and authorised by Rio de Janeiro.</span>
+                  </label>
+                </div>
+                <div class="form-field">
+                  <label class="field-label" for="set-business-name">Business Name</label>
+                  <input class="field-input set-official" id="set-business-name" readonly>
+                </div>
+                <div class="form-field">
+                  <label class="field-label" for="set-listing-name">Listing Name</label>
+                  <input class="field-input set-official" id="set-listing-name" readonly>
+                </div>
+                <div class="form-field">
+                  <label class="field-label" for="set-contact-number">Contact Number</label>
+                  <input class="field-input set-official" id="set-contact-number" readonly>
+                </div>
+                <div class="form-field">
+                  <label class="field-label" for="set-whatsapp-number">WhatsApp Number</label>
+                  <input class="field-input set-official" id="set-whatsapp-number" readonly>
+                </div>
+                <div class="form-field">
+                  <label class="field-label" for="set-whatsapp-url">WhatsApp URL</label>
+                  <input class="field-input set-official" id="set-whatsapp-url" readonly>
+                </div>
+                <div class="form-field">
+                  <label class="field-label" for="set-instagram">Instagram URL</label>
+                  <input class="field-input set-official" id="set-instagram" readonly>
+                </div>
+                <div class="form-field form-col-full">
+                  <label class="field-label" for="set-default-venue">Default Venue</label>
+                  <input class="field-input set-official" id="set-default-venue" readonly>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-section">
+              <div class="form-section-head">
+                <h3>Manual Payment Note Placeholder</h3>
+                <span>Shown on event pages only when no manual notes are enabled</span>
+              </div>
+              <div class="form-section-body">
+                <div class="form-field">
+                  <label class="field-label" for="set-payment-placeholder">Default Manual Payment Announcement</label>
+                  <textarea class="field-textarea" id="set-payment-placeholder"></textarea>
+                  <span class="field-hint">Used as the event page's placeholder when no manual payment notes are configured. This does not affect Snippe online checkout.</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="adm-btn adm-btn--gold">Save Settings</button>
+              <button type="button" class="adm-btn adm-btn--outline" id="reset-settings-btn">Restore Confirmed Defaults</button>
+              <span id="settings-feedback" role="status" style="color:var(--gold-light);font-size:.8125rem;align-self:center"></span>
+            </div>
+          </form>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Confirmation dialog -->
+  <div class="adm-modal" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title" hidden>
+    <div class="adm-modal-backdrop" data-confirm-cancel></div>
+    <div class="adm-modal-panel">
+      <h3 id="confirm-title">Confirm action</h3>
+      <p id="confirm-message"></p>
+      <div class="adm-modal-actions">
+        <button type="button" class="adm-btn adm-btn--outline" data-confirm-cancel>Cancel</button>
+        <button type="button" class="adm-btn adm-btn--danger" id="confirm-ok">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Category add/edit dialog -->
+  <div class="adm-modal" id="category-modal" role="dialog" aria-modal="true" aria-labelledby="category-modal-title" hidden>
+    <div class="adm-modal-backdrop" data-category-close></div>
+    <div class="adm-modal-panel adm-modal-panel--form">
+      <h3 id="category-modal-title">Add Ticket Category</h3>
+      <p id="category-modal-event" class="category-modal-sub"></p>
+      <form id="category-form" novalidate>
+        <div class="form-errors" id="category-error" role="alert"></div>
+        <div class="form-grid">
+          <div class="form-field form-col-full">
+            <label class="field-label" for="cat-name">Category Name <span class="req">*</span></label>
+            <input class="field-input" id="cat-name" maxlength="60" placeholder="Normal, VIP, VVIP, Table…" required>
+          </div>
+          <div class="form-field form-col-full">
+            <label class="field-label" for="cat-desc">Description</label>
+            <input class="field-input" id="cat-desc" maxlength="200" placeholder="What this category includes (optional)">
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="cat-price">Price (TZS) <span class="req">*</span></label>
+            <input class="field-input" id="cat-price" type="number" min="0" step="1" inputmode="numeric" placeholder="0" required>
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="cat-qty">Total Available <span class="req">*</span></label>
+            <input class="field-input" id="cat-qty" type="number" min="0" step="1" inputmode="numeric" placeholder="0" required>
+            <span class="field-hint" id="cat-qty-hint"></span>
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="cat-close">Sales Closing Date (optional)</label>
+            <input class="field-input" id="cat-close" type="date">
+          </div>
+          <div class="form-field" id="cat-active-field" hidden>
+            <label class="field-check-label">Visibility</label>
+            <label class="form-check" style="min-height:44px;align-items:center">
+              <input type="checkbox" id="cat-active" checked>
+              <span>Visible for sale on the public event page</span>
+            </label>
+          </div>
+        </div>
+        <div class="adm-modal-actions" style="margin-top:1.4rem">
+          <button type="button" class="adm-btn adm-btn--outline" data-category-close>Cancel</button>
+          <button type="submit" class="adm-btn adm-btn--gold" id="cat-save">Save Category</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Order detail dialog -->
+  <div class="adm-modal" id="order-modal" role="dialog" aria-modal="true" aria-labelledby="order-modal-title" hidden>
+    <div class="adm-modal-backdrop" data-order-close></div>
+    <div class="adm-modal-panel adm-modal-panel--wide">
+      <div class="order-modal-head">
+        <h3 id="order-modal-title">Order Details</h3>
+        <button type="button" class="adm-icon-btn" data-order-close aria-label="Close order details">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div id="order-detail" class="order-detail"></div>
+    </div>
+  </div>
+
+  <div class="adm-toast" id="adm-toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Printable QR sheet (only visible when printing) -->
+  <div id="print-sheet" aria-hidden="true">
+    <div class="print-card">
+      <img class="print-qr" id="print-qr-img" alt="Event QR code">
+      <div>
+        <img class="print-logo" id="print-logo" src="assets/images/logo.png" alt="Rio de Janeiro">
+        <h1 id="print-event-title"></h1>
+        <p id="print-event-meta"></p>
+        <p class="print-url" id="print-event-url"></p>
+        <p><strong>Event page link — NOT a purchased ticket or proof of payment.</strong></p>
+        <p>Rio de Janeiro · Hamugembe, Bukoba, Kagera, Tanzania · +255 714 948 693</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/js/content.js"></script>
+  <script src="assets/js/rio-auth.js"></script>
+  <script src="assets/js/rio-store.js"></script>
+  <script src="assets/vendor/qrcode-generator.js"></script>
+  <script src="assets/js/rio-qr.js"></script>
+  <script src="assets/js/admin.js"></script>
+</body>
+</html>

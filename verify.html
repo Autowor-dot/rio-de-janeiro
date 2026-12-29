@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ticket Check-In | Rio de Janeiro Bukoba</title>
+  <meta name="description" content="Authorised staff ticket verification and check-in for Rio de Janeiro events.">
+  <meta name="theme-color" content="#070608">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/png" href="assets/images/favicon.png">
+  <link rel="preload" href="assets/fonts/syne-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/manrope-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/fonts/fonts.css">
+  <link rel="stylesheet" href="assets/css/styles.css">
+  <link rel="stylesheet" href="assets/css/pages.css">
+  <link rel="stylesheet" href="assets/css/admin.css">
+</head>
+<body class="verify-page">
+  <header class="verify-top">
+    <a class="verify-brand" href="admin-dashboard.html">
+      <img src="assets/images/logo.png" alt="Rio de Janeiro" width="452" height="463">
+      <span><b>Rio de Janeiro</b><small>Staff Ticket Check-In</small></span>
+    </a>
+    <div class="verify-top-actions">
+      <span class="verify-staff" id="staff-email"></span>
+      <a class="adm-btn adm-btn--outline adm-btn--sm" href="admin-dashboard.html">Dashboard</a>
+      <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm" id="verify-logout">Sign Out</button>
+    </div>
+  </header>
+
+  <main class="verify-shell" id="verify-main">
+    <div class="verify-head">
+      <p class="eyebrow">Authorised Staff Only</p>
+      <h1>Ticket <em>check-in.</em></h1>
+      <p class="verify-lead">Scan or paste a ticket QR code to verify it against the live ticketing system. Each ticket can be checked in <strong>only once</strong> — duplicate entry is refused automatically.</p>
+    </div>
+
+    <section class="verify-panel" aria-label="Verify a ticket">
+      <form id="verify-form" class="verify-form" novalidate>
+        <label class="field-label" for="verify-token">Ticket Code or Verification Link</label>
+        <div class="verify-input-row">
+          <input class="field-input" id="verify-token" name="token" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste ticket code or verification link…" aria-describedby="verify-hint">
+          <button type="submit" class="adm-btn adm-btn--gold" id="verify-submit">Verify Ticket</button>
+        </div>
+        <span class="field-hint" id="verify-hint">Tip: use a USB/Bluetooth barcode scanner, paste the link encoded in the QR, or use the camera scanner on a supported device.</span>
+      </form>
+      <div class="verify-camera" id="verify-camera-wrap" hidden>
+        <video id="verify-video" playsinline muted aria-label="Camera preview for ticket QR scanning"></video>
+        <button type="button" class="adm-btn adm-btn--outline" id="verify-camera-btn">Scan With Camera</button>
+      </div>
+    </section>
+
+    <section class="verify-result" id="verify-result" aria-live="polite" aria-atomic="true">
+      <div class="verify-state verify-state--idle">
+        <strong>Ready to verify</strong>
+        <p>Waiting for a ticket code. Nothing is checked in until you press <b>Check In Ticket</b> on a valid ticket.</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="assets/js/rio-auth.js"></script>
+  <script src="assets/js/rio-store.js"></script>
+  <script src="assets/js/verify.js"></script>
+</body>
+</html>

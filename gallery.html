@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Gallery | Rio de Janeiro Bukoba</title>
+  <meta name="description" content="Photography from Rio de Janeiro in Hamugembe, Bukoba — the venue, the bar, entertainment, hospitality and nights after dark.">
+  <meta name="theme-color" content="#070608">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="gallery.html">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Rio de Janeiro Bukoba">
+  <meta property="og:title" content="Gallery | Rio de Janeiro Bukoba">
+  <meta property="og:description" content="Moments after dark — explore the Rio de Janeiro photography gallery.">
+  <meta property="og:image" content="assets/images/gallery-5.webp">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="icon" type="image/png" href="assets/images/favicon.png">
+  <link rel="preload" href="assets/fonts/syne-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/cormorant-garamond-500-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/manrope-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/images/gallery-5.webp" as="image" fetchpriority="high">
+  <link rel="stylesheet" href="assets/fonts/fonts.css">
+  <link rel="stylesheet" href="assets/css/styles.css">
+  <link rel="stylesheet" href="assets/css/pages.css">
+  <script>document.documentElement.classList.add('js');</script>
+</head>
+<body data-page="gallery">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div data-site-header></div>
+
+  <main id="main">
+    <!-- ==================== PAGE BANNER ==================== -->
+    <section class="page-hero">
+      <div class="page-hero-media">
+        <img src="assets/images/gallery-5.webp" alt="Guests gathered under warm golden light inside a nightlife venue" width="1200" height="900" fetchpriority="high" decoding="async">
+      </div>
+      <div class="page-hero-scrim" aria-hidden="true"></div>
+      <div class="page-hero-grain" aria-hidden="true"></div>
+      <div class="container page-hero-inner">
+        <p class="eyebrow"><span class="breadcrumb"><a href="index.html">Home</a><i>/</i><span>Gallery</span></span></p>
+        <h1 class="page-title"><span class="serif-lead">Moments</span> after dark.</h1>
+        <p class="page-lead">
+          An editorial view of the venue, the bar, the music and the atmosphere of Rio de Janeiro in Bukoba. Select any photograph to view it full screen.
+        </p>
+      </div>
+    </section>
+
+    <!-- ==================== GALLERY ==================== -->
+    <section class="section section-gallery">
+      <div class="container">
+        <div class="gallery-filters" role="group" aria-label="Filter photographs by category">
+          <button type="button" class="gallery-filter is-active" data-gallery-filter="All" aria-pressed="true">All</button>
+          <button type="button" class="gallery-filter" data-gallery-filter="Venue">Venue</button>
+          <button type="button" class="gallery-filter" data-gallery-filter="Events">Events</button>
+          <button type="button" class="gallery-filter" data-gallery-filter="Entertainment">Entertainment</button>
+          <button type="button" class="gallery-filter" data-gallery-filter="Hospitality">Hospitality</button>
+        </div>
+
+        <div class="gallery-grid" id="gallery-page-grid" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- ==================== CTA ==================== -->
+    <section class="section section--alt section--tight">
+      <div class="container">
+        <div class="cta-band" data-reveal>
+          <div>
+            <p class="eyebrow"><span class="eyebrow-rule" aria-hidden="true"></span> See It For Yourself</p>
+            <h2>Be part of the <em>next chapter.</em></h2>
+            <p>Follow our official Instagram for updates, or send us a WhatsApp message to plan your visit to Rio de Janeiro.</p>
+          </div>
+          <div class="cta-band-actions">
+            <a href="#" class="btn btn-gold" data-wa="reservations" target="_blank" rel="noopener noreferrer">Reserve on WhatsApp</a>
+            <a href="#" class="btn btn-outline" data-instagram target="_blank" rel="noopener noreferrer">Instagram</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div data-site-footer></div>
+
+  <!-- ==================== LIGHTBOX ==================== -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Gallery image viewer" hidden>
+    <div class="lightbox-backdrop" data-close-lightbox></div>
+    <div class="lightbox-inner">
+      <div class="lightbox-top">
+        <span class="lightbox-counter" id="lightbox-counter">01 / 01</span>
+        <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close image viewer">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" stroke="currentColor" stroke-width="1.5"/></svg>
+        </button>
+      </div>
+      <div class="lightbox-stage">
+        <button type="button" class="lightbox-nav lightbox-prev" id="lightbox-prev" aria-label="Previous image">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="1.5"/></svg>
+        </button>
+        <figure class="lightbox-figure">
+          <img id="lightbox-img" alt="">
+          <figcaption id="lightbox-caption"></figcaption>
+        </figure>
+        <button type="button" class="lightbox-nav lightbox-next" id="lightbox-next" aria-label="Next image">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="1.5"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/js/content.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script src="assets/js/main.js"></script>
+</body>
+</html>
