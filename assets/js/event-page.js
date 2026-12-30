@@ -168,6 +168,10 @@
     const note = $('#bk-network-note');
     if (!note) return;
     const cfg = store.getConfigSync();
+    if (!cfg.paymentsEnabled) {
+      note.textContent = 'Test booking only — no payment prompt will be sent to your phone.';
+      return;
+    }
     const phone = cleanPhone($('#bk-phone')?.value || '');
     const suggested = suggestNetwork(phone);
     const chosen = $('#bk-network')?.value || '';
@@ -203,7 +207,9 @@
     let note = '';
     if (!lines.length) note = 'Select at least one ticket to continue.';
     else if (totalTickets() > maxTickets) note = `An order can contain at most ${maxTickets} tickets.`;
-    else if (total < min) note = `Online mobile-money payment requires a total of at least ${formatTZS(min)}.`;
+    else if (total < min) note = cfg.paymentsEnabled
+      ? `Online mobile-money payment requires a total of at least ${formatTZS(min)}.`
+      : `Test bookings require a total of at least ${formatTZS(min)}.`;
 
     box.innerHTML = `
       <div class="review-head">
@@ -230,7 +236,9 @@
     if (payBtn && !state.submitting) {
       const blocked = Boolean(note) || lines.length === 0;
       payBtn.disabled = blocked;
-      payBtn.textContent = lines.length ? `Pay ${formatTZS(total)} with Mobile Money` : 'Pay with Mobile Money';
+      payBtn.textContent = !cfg.paymentsEnabled
+        ? 'Continue with Test Booking'
+        : (lines.length ? `Pay ${formatTZS(total)} with Mobile Money` : 'Pay with Mobile Money');
     }
     const err = $('[data-bk-error="items"]');
     if (err && lines.length) { err.textContent = ''; err.classList.remove('is-visible'); }
@@ -310,14 +318,14 @@
   function paymentDisabledNotice(cfg) {
     const enquiryText = `Hello Rio de Janeiro, I would like to buy tickets for ${state.ev ? state.ev.title : 'an event'}.`;
     return `<div class="booking-offline" id="booking-offline">
-      <p class="eyebrow"><span class="eyebrow-rule" aria-hidden="true"></span> Online Checkout Not Active Yet</p>
-      <h3>Ticket payments are not switched on.</h3>
-      <p>Online mobile-money payments through Snippe are not configured on this website yet, so no payment can be taken here. The remaining quantities shown above are live. To reserve tickets or ask about payment, contact Rio de Janeiro on WhatsApp.</p>
-      <a class="btn btn-gold" href="${escapeHTML(waUrl(enquiryText))}" target="_blank" rel="noopener noreferrer">Enquire on WhatsApp</a>
+      <p class="eyebrow"><span class="eyebrow-rule" aria-hidden="true"></span> Test Booking Mode</p>
+      <h3>Try the booking interface — demonstration only.</h3>
+      <p>Online mobile-money payments are not switched on yet. You can still try the complete booking interface below: choose tickets, enter your details and continue with a test booking. <strong>No payment will be taken, no tickets are issued, and no stock is reserved.</strong> To buy for real, contact Rio de Janeiro on WhatsApp.</p>
+      <a class="btn btn-gold" href="${escapeHTML(waUrl(enquiryText))}" target="_blank" rel="noopener noreferrer">Buy Tickets on WhatsApp</a>
     </div>`;
   }
 
-  function pickerRowHTML(t, disabled, networkConfigured) {
+  function pickerRowHTML(t, disabled, selectable) {
     const remaining = Number(t.remaining) || 0;
     const closed = Boolean(t.salesClosed) || t.active === false;
     const soldOut = closed || remaining <= 0;
@@ -328,7 +336,7 @@
     else if (remaining <= 5) remLabel = `Only ${remaining} left of ${qtyTotal}`;
     else remLabel = `${remaining} of ${qtyTotal} remaining`;
     const closeLabel = t.salesClosed && t.salesCloseDate ? `Sales closed ${store.formatDateLabel(t.salesCloseDate)}` : '';
-    const canStep = networkConfigured && !disabled;
+    const canStep = selectable && !disabled;
     return `
       <article class="picker-row${soldOut ? ' is-sold-out' : ''}" data-picker-row="${escapeHTML(t.id)}">
         <div class="picker-info">
@@ -343,7 +351,7 @@
         </div>
         <div class="picker-buy">
           <div class="picker-price">${formatTZS(t.priceTZS)}</div>
-          ${networkConfigured ? `
+          ${selectable ? `
             <div class="qty-stepper" role="group" aria-label="Quantity for ${escapeHTML(t.name)}">
               <button type="button" class="qty-btn" data-qty-minus="${escapeHTML(t.id)}" aria-label="Decrease ${escapeHTML(t.name)} quantity" disabled>−</button>
               <span class="qty-value" data-qty-value="${escapeHTML(t.id)}" aria-live="polite">0</span>
@@ -376,6 +384,8 @@
     const anyForSale = tickets.some((t) => t.active !== false && !t.salesClosed && Number(t.remaining) > 0);
     const networks = cfg.networks || [];
     const onlineForm = paymentsOn && bookable;
+    const testForm = !paymentsOn && bookable;
+    const formVisible = bookable;
     let closedNotice = '';
     if (!bookable) {
       if (ev.archiveAsPast) closedNotice = 'This event has been archived as a past event. Online ticket sales are closed.';
@@ -424,13 +434,14 @@
             <div class="booking-panel" id="booking">
               ${closedNotice ? `<div class="booking-closed" id="booking-closed"><strong>Ticket sales closed.</strong> ${escapeHTML(closedNotice)} Contact Rio de Janeiro on WhatsApp for any questions.</div>` : ''}
               <div id="resume-banner"></div>
+              ${!paymentsOn ? paymentDisabledNotice(cfg) : ''}
               <p class="eyebrow"><span class="eyebrow-rule" aria-hidden="true"></span> Tickets</p>
               <div class="event-block-title">Choose Your Tickets</div>
               <p class="booking-live-note"><span class="live-dot" aria-hidden="true"></span> Live availability — remaining quantities update automatically.</p>
-              ${tickets.length ? `<div class="ticket-picker" id="ticket-picker">${tickets.map((t) => pickerRowHTML(t, state.submitting, onlineForm || (!paymentsOn && !bookable ? false : onlineForm))).join('')}</div>` : '<p style="color:var(--muted)">Ticket categories will be announced.</p>'}
+              ${tickets.length ? `<div class="ticket-picker" id="ticket-picker">${tickets.map((t) => pickerRowHTML(t, state.submitting, bookable)).join('')}</div>` : '<p style="color:var(--muted)">Ticket categories will be announced.</p>'}
               <p class="field-error booking-items-error" data-bk-error="items"></p>
 
-              ${onlineForm ? `
+              ${formVisible ? `
               <form id="booking-form" class="booking-form" novalidate autocomplete="on">
                 <div class="booking-customer">
                   <h3 class="booking-subtitle">Your Details</h3>
@@ -469,25 +480,24 @@
 
                 <div class="booking-submit">
                   <button type="submit" id="booking-pay-btn" class="btn btn-gold booking-pay-btn" disabled>Pay with Mobile Money</button>
-                  <p class="booking-pay-note">How it works: tap pay and Snippe sends a USSD prompt to your phone. Enter your mobile-money PIN to confirm. Your tickets are issued only after Snippe confirms the payment — never from a screenshot or message.</p>
+                  <p class="booking-pay-note">${paymentsOn ? 'How it works: tap pay and Snippe sends a USSD prompt to your phone. Enter your mobile-money PIN to confirm. Your tickets are issued only after Snippe confirms the payment — never from a screenshot or message.' : 'Demonstration only: no payment will be taken, no USSD prompt will be sent, and no tickets are issued or stock reserved. Your test booking summary stays on this page only.'}</p>
                   <div class="booking-status" id="booking-status" role="status" aria-live="polite"></div>
                 </div>
               </form>` : ''}
-
-              ${paymentsOn && !bookable ? '' : (!paymentsOn ? paymentDisabledNotice(cfg) : '')}
+              ${testForm ? `<div id="test-booking-confirmation" class="booking-test-confirmation" hidden aria-live="polite"></div>` : ''}
             </div>
 
             ${paymentReady ? `
             <div class="payment-panel">
               <p class="eyebrow"><span class="eyebrow-rule" aria-hidden="true"></span> Also From Rio de Janeiro</p>
-              <div class="event-block-title">Other Payment Instructions</div>
+              <div class="event-block-title">${paymentsOn ? 'Other Payment Instructions' : 'Pay Rio de Janeiro Directly'}</div>
               <p class="payment-lede">${escapeHTML(payment.instructions)}</p>
               <dl class="payment-details">
                 <div><dt>Payment Method</dt><dd>${escapeHTML(payment.methodLabel)}</dd></div>
                 <div><dt>Recipient Name</dt><dd>${escapeHTML(payment.recipientName)}</dd></div>
                 <div><dt>Payment Phone Number</dt><dd><a href="tel:${escapeHTML(String(payment.phoneNumber).replace(/\s+/g, ''))}" style="color:var(--gold-light)">${escapeHTML(payment.phoneNumber)}</a></dd></div>
               </dl>
-              <p class="payment-disclaimer">These instructions are published by Rio de Janeiro for enquiries. Tickets shown on this page are issued only through the verified online checkout above (or by Rio de Janeiro staff).</p>
+              <p class="payment-disclaimer">${paymentsOn ? 'These instructions are published by Rio de Janeiro for enquiries. Tickets shown on this page are issued only through the verified online checkout above (or by Rio de Janeiro staff).' : 'Online checkout is not available for this event yet. If you use these payment details, please send your payment confirmation to Rio de Janeiro on WhatsApp so the venue can confirm receipt and issue your tickets.'}</p>
             </div>` : ''}
           </div>
 
@@ -528,7 +538,7 @@
 
     bindBooking();
     renderResumeBanner();
-    if (onlineForm) {
+    if (formVisible) {
       updateStepperButtons();
       renderReview();
       updateNetworkNote();
@@ -622,6 +632,45 @@
     return 'ck-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
   }
 
+  function showTestBookingConfirmation({ lines, total }) {
+    const box = $('#test-booking-confirmation');
+    const formEl = $('#booking-form');
+    if (!box || !formEl || !state.ev) return;
+    const ev = state.ev;
+    const cust = readForm();
+    const dateLabel = store.formatDateLabel(ev.date) || 'Date to be announced';
+    const timeLabel = [ev.startTime, ev.endTime].filter(Boolean).join(' – ') || 'Time to be announced';
+    const summaryText = lines.map((l) => `${l.qty} x ${l.name}`).join(', ');
+    const waText = `Hello Rio de Janeiro, this is a TEST booking (demonstration only, no payment made). Event: ${ev.title}. Tickets: ${summaryText}. Total shown: ${formatTZS(total)}. Name: ${cust.fullName}.`;
+    box.innerHTML = `
+      <p class="eyebrow"><span class="eyebrow-rule" aria-hidden="true"></span> Test Booking — Demonstration Only</p>
+      <h3 class="booking-subtitle">TEST BOOKING — DEMONSTRATION ONLY</h3>
+      <p class="booking-hint"><strong>No payment was taken and no real tickets were issued.</strong> This confirmation is for interface testing only, cannot be used for admission, and no stock was reserved.</p>
+      <div class="review-event"><strong>${escapeHTML(ev.title)}</strong><span>${escapeHTML(dateLabel)} · ${escapeHTML(timeLabel)}</span><span>${escapeHTML(ev.venue || 'Hamugembe, Bukoba, Kagera, Tanzania')}</span></div>
+      <ul class="review-lines">${lines.map((l) => `<li><span>${l.qty} × ${escapeHTML(l.name)} <small>(${formatTZS(l.unitPrice)} each)</small></span><b>${formatTZS(l.lineTotal)}</b></li>`).join('')}</ul>
+      <div class="review-total"><span>Test total (not charged)</span><strong>${formatTZS(total)}</strong></div>
+      <div class="review-contact">
+        <div><span>Name</span><b>${escapeHTML(cust.fullName || '—')}</b></div>
+        <div><span>Phone</span><b>${escapeHTML(cust.phone || '—')}</b></div>
+        <div><span>Email</span><b>${escapeHTML(cust.email || '—')}</b></div>
+        <div><span>Payment</span><b>TEST ONLY — TZS 0 charged</b></div>
+      </div>
+      <div class="booking-submit">
+        <button type="button" class="btn btn-gold" id="test-booking-edit-btn">Edit Test Booking</button>
+        <a class="btn btn-outline" href="${escapeHTML(waUrl(waText))}" target="_blank" rel="noopener noreferrer">Send Test Summary on WhatsApp</a>
+        <div class="booking-status is-info" role="status">Test booking only. Nothing was charged, reserved or issued.</div>
+      </div>`;
+    box.hidden = false;
+    formEl.hidden = true;
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    $('#test-booking-edit-btn')?.addEventListener('click', () => {
+      box.hidden = true;
+      formEl.hidden = false;
+      renderReview();
+      formEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }
+
   async function submitBooking(e) {
     e.preventDefault();
     if (state.submitting || !state.ev) return;
@@ -642,9 +691,11 @@
     const min = Number(cfg.minOnlineAmountTZS || 500);
     const maxTickets = Number(cfg.maxTicketsPerOrder || 20);
     let itemsError = '';
-    if (!lines.length) itemsError = 'Select at least one ticket before paying.';
+    if (!lines.length) itemsError = cfg.paymentsEnabled ? 'Select at least one ticket before paying.' : 'Select at least one ticket for your test booking.';
     else if (totalTickets() > maxTickets) itemsError = `An order can contain at most ${maxTickets} tickets.`;
-    else if (total < min) itemsError = `Online mobile-money payment requires a total of at least ${formatTZS(min)}.`;
+    else if (total < min) itemsError = cfg.paymentsEnabled
+      ? `Online mobile-money payment requires a total of at least ${formatTZS(min)}.`
+      : `Test bookings require a total of at least ${formatTZS(min)}.`;
     else {
       for (const l of lines) {
         const t = activeTickets().find((x) => x.id === l.categoryId);
@@ -658,6 +709,13 @@
     if (!valid) {
       const firstBad = document.querySelector('#booking-form .is-invalid') || document.querySelector('.booking-items-error.is-visible');
       firstBad?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    if (!cfg.paymentsEnabled) {
+      // Demonstration only: no checkout API call, no order, no stock
+      // reservation, no payment. The summary stays on this page.
+      showTestBookingConfirmation({ lines, total });
       return;
     }
 
