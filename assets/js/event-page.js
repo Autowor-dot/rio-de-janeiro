@@ -261,6 +261,24 @@
     });
   }
 
+  function availabilityLabel(t) {
+    const total = Number(t.quantity) || 0;
+    const sold = Number(t.sold) || 0;
+    const reserved = Number(t.reserved) || 0;
+    const remaining = Math.max(0, Number(t.remaining) || 0);
+    if (t.active === false) return 'No longer available';
+    if (remaining <= 0) return 'SOLD OUT';
+    let label = `${sold} sold / ${total} total / ${remaining} remaining`;
+    if (reserved > 0) label += ` (${reserved} on hold)`;
+    return label;
+  }
+
+  function availabilityPercent(t) {
+    const total = Number(t.quantity) || 0;
+    if (total <= 0) return 100;
+    return Math.min(100, Math.max(0, Math.round((Number(t.sold) || 0) / total * 100)));
+  }
+
   function updateAvailabilityUI() {
     const ev = state.ev;
     activeTickets().forEach((t) => {
@@ -269,16 +287,12 @@
       if ((Number(state.qty[t.id]) || 0) > remaining) state.qty[t.id] = remaining;
       const remEl = document.querySelector(`[data-remaining="${CSS.escape(t.id)}"]`);
       if (remEl) {
-        const qtyTotal = Number(t.quantity) || 0;
-        let label;
-        if (t.active === false) label = 'No longer available';
-        else if (Number(t.remaining) <= 0) label = 'Sold out';
-        else if (remaining <= 5) label = `Only ${remaining} left of ${qtyTotal}`;
-        else label = `${remaining} of ${qtyTotal} remaining`;
-        remEl.textContent = label;
+        remEl.textContent = availabilityLabel(t);
         remEl.classList.toggle('is-low', t.active !== false && remaining > 0 && remaining <= 5);
         remEl.classList.toggle('is-out', t.active === false || remaining <= 0);
       }
+      const fillEl = document.querySelector(`[data-avail-fill="${CSS.escape(t.id)}"]`);
+      if (fillEl) fillEl.style.width = `${availabilityPercent(t)}%`;
       const row = document.querySelector(`[data-picker-row="${CSS.escape(t.id)}"]`);
       if (row) row.classList.toggle('is-sold-out', t.active === false || Number(t.remaining) <= 0 || Boolean(t.salesClosed));
       const closedEl = document.querySelector(`[data-closed="${CSS.escape(t.id)}"]`);
@@ -330,11 +344,7 @@
     const closed = Boolean(t.salesClosed) || t.active === false;
     const soldOut = closed || remaining <= 0;
     const qtyTotal = Number(t.quantity) || 0;
-    let remLabel;
-    if (closed) remLabel = 'Sales closed';
-    else if (remaining <= 0) remLabel = 'Sold out';
-    else if (remaining <= 5) remLabel = `Only ${remaining} left of ${qtyTotal}`;
-    else remLabel = `${remaining} of ${qtyTotal} remaining`;
+    const remLabel = closed && remaining > 0 ? `Sales closed — ${availabilityLabel(t)}` : availabilityLabel(t);
     const closeLabel = t.salesClosed && t.salesCloseDate ? `Sales closed ${store.formatDateLabel(t.salesCloseDate)}` : '';
     const canStep = selectable && !disabled;
     return `
@@ -346,6 +356,7 @@
           </div>
           <div class="picker-meta">
             <span class="picker-remaining${(!closed && remaining > 0 && remaining <= 5) ? ' is-low' : ''}${soldOut ? ' is-out' : ''}" data-remaining="${escapeHTML(t.id)}">${escapeHTML(remLabel)}</span>
+            <span class="availability-bar" aria-hidden="true"><span class="availability-bar-fill" data-avail-fill="${escapeHTML(t.id)}" style="width:${availabilityPercent(t)}%"></span></span>
             <span class="picker-closed" data-closed="${escapeHTML(t.id)}"${closeLabel ? '' : ' hidden'}>${escapeHTML(closeLabel)}</span>
           </div>
         </div>
@@ -540,8 +551,8 @@
       updateStepperButtons();
       renderReview();
       updateNetworkNote();
-      startLiveRefresh();
     }
+    startLiveRefresh();
     bindCopyLink();
   }
 
@@ -761,12 +772,43 @@
     if (!state.ev || state.submitting) return;
     if (!force && document.visibilityState === 'hidden') return;
     try {
-      const fresh = await store.getEvent(state.ev.id);
-      if (!fresh || !state.ev || fresh.id !== state.ev.id) return;
+      const prev = state.ev;
+      const fresh = await store.getEvent(prev.id);
+      if (!fresh || !state.ev || fresh.id !== prev.id) return;
+      const isBookableList = (evObj, list) => !!evObj && evObj.status === 'published' && !evObj.archiveAsPast
+        && !(evObj.date && evObj.date < store.todayISO())
+        && (list || []).some((t) => t.active !== false && !t.salesClosed && Number(t.remaining) > 0);
+      const prevIds = (prev.tickets || []).map((t) => t.id).sort().join(',');
+      const freshIds = (fresh.tickets || []).map((t) => t.id).sort().join(',');
+      const structural = prevIds !== freshIds
+        || isBookableList(prev, prev.tickets) !== isBookableList(fresh, fresh.tickets)
+        || !!fresh.archiveAsPast;
+      const liveForm = readForm();
+      if (liveForm.fullName || liveForm.phone || liveForm.email) state._lastForm = liveForm;
       state.ev = fresh;
-      if (!$('#booking-form')) {
-        // Page state changed (e.g. event archived or date passed): re-render safely.
-        if (!eventIsBookable(fresh) || fresh.archiveAsPast) { renderEvent(fresh); return; }
+      if (structural) {
+        // Category added/removed or bookability flipped: re-render the page
+        // section while preserving the customer's selections and typed details.
+        const savedQty = { ...state.qty };
+        const last = state._lastForm || {};
+        const savedForm = {
+          fullName: liveForm.fullName || last.fullName || '',
+          phone: liveForm.phone || last.phone || '',
+          email: liveForm.email || last.email || '',
+          network: liveForm.network || last.network || '',
+        };
+        const savedKey = state.checkoutKey;
+        renderEvent(fresh);
+        state.qty = savedQty;
+        state.checkoutKey = savedKey;
+        state._lastForm = savedForm;
+        const nameEl = $('#bk-name'); if (nameEl && savedForm.fullName) nameEl.value = savedForm.fullName;
+        const phoneEl = $('#bk-phone'); if (phoneEl && savedForm.phone) phoneEl.value = savedForm.phone;
+        const emailEl = $('#bk-email'); if (emailEl && savedForm.email) emailEl.value = savedForm.email;
+        const netEl = $('#bk-network'); if (netEl && savedForm.network) netEl.value = savedForm.network;
+        updateAvailabilityUI();
+        updateNetworkNote();
+        return;
       }
       updateAvailabilityUI();
     } catch (_) { /* keep the last known availability; next poll retries */ }
@@ -775,6 +817,8 @@
   function startLiveRefresh() {
     clearInterval(state.refreshTimer);
     state.refreshTimer = setInterval(() => refreshLiveEvent(false), 12000);
+    if (state.refreshBound) return;
+    state.refreshBound = true;
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') refreshLiveEvent(false);
     });

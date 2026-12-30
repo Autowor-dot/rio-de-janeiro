@@ -1336,6 +1336,30 @@ class TicketingTests(unittest.TestCase):
         self.assertEqual(r2.status, 201)  # new key works once provider is healthy again
 
     # ------------------------------------------------------------------ 19 login throttle / provider down (keep last)
+    def test_19_public_availability_fields_across_hold_and_completion(self):
+        ev = self.create_event(categories=[{"name": "Normal", "description": "", "priceTZS": 5000, "quantity": 4, "salesCloseDate": ""}])
+        normal = self.category(ev, "Normal")
+        pub = self.public_event(ev["id"])
+        c0 = self.category(pub, "Normal")
+        self.assertEqual((c0["quantity"], c0["sold"], c0["reserved"], c0["remaining"]), (4, 0, 0, 4))
+        self.assertTrue(pub["purchasable"])
+        # Public category payload must never carry customer/payment details.
+        self.assertNotIn("customer", json.dumps(c0).lower())
+        self.assertNotIn("paymentreference", json.dumps(c0).lower())
+
+        r, _, _ = self.checkout(ev["id"], [(normal["id"], 2)], pause=True)
+        o = r.body["order"]
+        self.assertEqual(o["status"], "pending")
+        c1 = self.category(self.public_event(ev["id"]), "Normal")
+        self.assertEqual((c1["sold"], c1["reserved"], c1["remaining"]), (0, 2, 2))
+
+        status, body = self.deliver(self.webhook_envelope(o["paymentReference"], "payment.completed"))
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body["result"], "completed")
+        c2 = self.category(self.public_event(ev["id"]), "Normal")
+        self.assertEqual((c2["quantity"], c2["sold"], c2["reserved"], c2["remaining"]), (4, 2, 0, 2))
+        self.assertTrue(self.public_event(ev["id"])["purchasable"])
+
     def test_zz_login_throttle(self):
         saw_429 = False
         for _ in range(12):

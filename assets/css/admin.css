@@ -1309,6 +1309,9 @@
 .picker-row:hover { border-color: var(--line-strong); border-left-color: var(--gold); }
 .picker-row.is-sold-out { opacity: .62; }
 .picker-row.is-sold-out:hover { border-left-color: var(--burgundy-soft); }
+.availability-bar { display: block; flex: 1 1 100%; min-width: 120px; height: 6px; border-radius: 999px; overflow: hidden; background: rgba(255,255,255,.08); }
+.availability-bar-fill { display: block; height: 100%; border-radius: inherit; background: var(--gold); transition: width .4s ease; }
+.picker-row.is-sold-out .availability-bar-fill { background: var(--burgundy-soft); }
 .picker-info { min-width: 0; display: grid; gap: .4rem; }
 .picker-title-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .7rem; }
 .picker-info h3 {
