@@ -1342,6 +1342,7 @@ class TicketingTests(unittest.TestCase):
         pub = self.public_event(ev["id"])
         c0 = self.category(pub, "Normal")
         self.assertEqual((c0["quantity"], c0["sold"], c0["reserved"], c0["remaining"]), (4, 0, 0, 4))
+        self.assertEqual(c0["testIssued"], 0)
         self.assertTrue(pub["purchasable"])
         # Public category payload must never carry customer/payment details.
         self.assertNotIn("customer", json.dumps(c0).lower())
@@ -1358,6 +1359,7 @@ class TicketingTests(unittest.TestCase):
         self.assertEqual(body["result"], "completed")
         c2 = self.category(self.public_event(ev["id"]), "Normal")
         self.assertEqual((c2["quantity"], c2["sold"], c2["reserved"], c2["remaining"]), (4, 2, 0, 2))
+        self.assertEqual(c2["testIssued"], 0)
         self.assertTrue(self.public_event(ev["id"])["purchasable"])
 
     def test_zz_login_throttle(self):

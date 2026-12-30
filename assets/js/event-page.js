@@ -267,9 +267,16 @@
     const reserved = Number(t.reserved) || 0;
     const remaining = Math.max(0, Number(t.remaining) || 0);
     if (t.active === false) return 'No longer available';
-    if (remaining <= 0) return 'SOLD OUT';
-    let label = `${sold} sold / ${total} total / ${remaining} remaining`;
-    if (reserved > 0) label += ` (${reserved} on hold)`;
+    let label;
+    if (remaining <= 0) label = 'SOLD OUT';
+    else {
+      label = `${sold} sold / ${total} total / ${remaining} remaining`;
+      if (reserved > 0) label += ` (${reserved} on hold)`;
+    }
+    const testIssued = Number(t.testIssued) || 0;
+    if (testIssued > 0 && !store.getConfigSync().paymentsEnabled) {
+      label += ` · ${testIssued} test issued (demo)`;
+    }
     return label;
   }
 
@@ -334,7 +341,7 @@
     return `<div class="booking-offline" id="booking-offline">
       <p class="eyebrow"><span class="eyebrow-rule" aria-hidden="true"></span> Test Booking Mode</p>
       <h3>Try the booking interface — demonstration only.</h3>
-      <p>Online mobile-money payments are not switched on yet. You can complete a full test booking below — press <strong>PAY NOW — TEST MODE</strong> to generate demonstration tickets instantly. <strong>No payment will be taken, nothing is charged, and no real stock is reserved.</strong> Test tickets are labelled TEST and cannot be used for admission. To buy for real, contact Rio de Janeiro on WhatsApp.</p>
+      <p>Online mobile-money payments are not switched on yet. You can complete a full test booking below — press <strong>PAY NOW — TEST MODE</strong> to generate demonstration tickets instantly. <strong>No payment will be taken, nothing is charged, and no real stock is reserved.</strong> Test tickets are labelled TEST and cannot be used for admission, and they do not change the genuine sold/remaining counts above. To buy for real, contact Rio de Janeiro on WhatsApp.</p>
       <a class="btn btn-gold" href="${escapeHTML(waUrl(enquiryText))}" target="_blank" rel="noopener noreferrer">Buy Tickets on WhatsApp</a>
     </div>`;
   }

@@ -393,7 +393,7 @@ class Service:
         close = s(row["sales_close_date"])
         return bool(close) and today > close
 
-    def _category_json(self, row: Mapping[str, Any], admin: bool, today: str) -> dict:
+    def _category_json(self, row: Mapping[str, Any], admin: bool, today: str, test_issued: int = 0) -> dict:
         remaining = self._category_remaining(row)
         data = {
             "id": row["id"],
@@ -404,6 +404,7 @@ class Service:
             "sold": int(row["sold"]),
             "reserved": int(row["reserved"]),
             "remaining": remaining,
+            "testIssued": int(test_issued),
             "salesCloseDate": row["sales_close_date"],
             "salesClosed": self._sales_closed(row, today),
             "sortOrder": int(row["sort_order"]),
@@ -421,6 +422,14 @@ class Service:
         else:
             events = conn.execute("SELECT * FROM events ORDER BY created_at DESC").fetchall()
         cats = conn.execute("SELECT * FROM ticket_categories ORDER BY event_id, sort_order ASC, created_at ASC").fetchall()
+        # Demonstration tickets are counted separately and never merged into
+        # the genuine sold/reserved counters above.
+        test_counts = {
+            r["category_id"]: int(r["n"])
+            for r in conn.execute(
+                "SELECT category_id, COUNT(*) AS n FROM tickets WHERE COALESCE(is_test,0) = 1 GROUP BY category_id"
+            ).fetchall()
+        }
         by_event: dict[str, list] = {}
         for c in cats:
             by_event.setdefault(c["event_id"], []).append(c)
@@ -431,7 +440,7 @@ class Service:
             for c in rows:
                 if public_only and not c["active"]:
                     continue
-                tickets.append(self._category_json(c, not public_only, today))
+                tickets.append(self._category_json(c, not public_only, today, test_counts.get(c["id"], 0)))
             try:
                 payment = json.loads(ev["payment_json"] or "{}")
             except ValueError:
@@ -759,7 +768,8 @@ class Service:
         if not row:
             return None
         today = db.today_eat()
-        data = self._category_json(row, True, today)
+        test_row = conn.execute("SELECT COUNT(*) AS n FROM tickets WHERE category_id = ? AND COALESCE(is_test,0) = 1", (cid,)).fetchone()
+        data = self._category_json(row, True, today, int(test_row["n"]) if test_row else 0)
         ev = conn.execute("SELECT title FROM events WHERE id = ?", (row["event_id"],)).fetchone()
         data["eventId"] = row["event_id"]
         data["eventTitle"] = ev["title"] if ev else ""
@@ -774,10 +784,16 @@ class Service:
                 params = (event_id,)
             sql += " ORDER BY e.date DESC, e.created_at DESC, c.sort_order ASC, c.created_at ASC"
             rows = conn.execute(sql, params).fetchall()
+            test_counts = {
+                r["category_id"]: int(r["n"])
+                for r in conn.execute(
+                    "SELECT category_id, COUNT(*) AS n FROM tickets WHERE COALESCE(is_test,0) = 1 GROUP BY category_id"
+                ).fetchall()
+            }
         today = db.today_eat()
         out = []
         for r in rows:
-            data = self._category_json(r, True, today)
+            data = self._category_json(r, True, today, test_counts.get(r["id"], 0))
             data["eventId"] = r["event_id"]
             data["eventTitle"] = r["event_title"]
             out.append(data)

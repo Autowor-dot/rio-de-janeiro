@@ -252,6 +252,11 @@ class TestTicketingTests(unittest.TestCase):
         self.assertEqual(stats["testRevenueTZS"], 70000)
         self.assertEqual(stats["testTicketsIssued"], 3)
         self.assertEqual(stats["testTicketsCheckedIn"], 0)
+        pub = self.public_event()
+        pub_normal = next(t for t in pub["tickets"] if t["name"] == "Normal")
+        pub_vip = next(t for t in pub["tickets"] if t["name"] == "VIP")
+        self.assertEqual((pub_normal["sold"], pub_normal["reserved"], pub_normal["remaining"], pub_normal["testIssued"]), (0, 0, 300, 2))
+        self.assertEqual((pub_vip["sold"], pub_vip["reserved"], pub_vip["remaining"], pub_vip["testIssued"]), (0, 0, 30, 1))
 
     def test_02_replay_same_key_never_duplicates(self):
         normal = self.category("Normal")
