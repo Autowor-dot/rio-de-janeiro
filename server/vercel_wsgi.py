@@ -1,8 +1,12 @@
 ﻿"""WSGI adapter for deploying the existing Rio HTTP handler on Vercel."""
 
+import os
+import tempfile
+from dataclasses import replace
 from email.message import Message
 from http import HTTPStatus
 from io import BytesIO
+from pathlib import Path
 from types import SimpleNamespace
 
 from server import db
@@ -13,6 +17,12 @@ from server.service import Service
 
 # Initialize shared application services once per serverless instance.
 cfg = load_config()
+if not cfg.uses_postgres and os.environ.get("VERCEL"):
+    # The Vercel filesystem is read-only except /tmp. Without DATABASE_URL
+    # the default SQLite path would crash the import; fall back to /tmp so
+    # the public site still serves (payments/admin DB are then ephemeral
+    # per instance until DATABASE_URL is configured).
+    cfg = replace(cfg, db_path=Path(tempfile.gettempdir()) / "rio.sqlite3")
 db.init_database(cfg)
 
 service = Service(cfg)
@@ -79,7 +89,11 @@ def app(environ, start_response):
     """Vercel WSGI entry point."""
 
     request = VercelRequest(environ)
-    request._handle(request.command)
+    if request.command == "OPTIONS":
+        # Match RioHandler.do_OPTIONS (the adapter bypasses do_* methods).
+        request._send(204, b"", "text/plain")
+    else:
+        request._handle(request.command)
 
     status = request._response_status
 
