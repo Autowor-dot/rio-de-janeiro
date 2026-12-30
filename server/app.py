@@ -330,6 +330,15 @@ class RioHandler(BaseHTTPRequestHandler):
             order, replayed = svc.checkout(payload, key, base)
             self._json(200 if replayed else 201, {"order": order, "replayed": replayed})
             return
+        if path == "/api/test-checkout" and method == "POST":
+            # Demonstration checkout: only available while real payments are
+            # off; creates a flagged test order + test tickets, charges nothing.
+            self._check_origin()
+            payload = self._read_json()
+            key = self.headers.get("X-Idempotency-Key") or payload.get("checkoutKey") or ""
+            order, replayed = svc.test_checkout(payload, key, base)
+            self._json(200 if replayed else 201, {"order": order, "replayed": replayed})
+            return
         m = re.fullmatch(r"/api/orders/([^/]+)", path)
         if m and method == "GET":
             token = (query.get("t") or [""])[0]

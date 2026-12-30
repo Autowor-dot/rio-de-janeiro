@@ -198,6 +198,14 @@
     });
   }
 
+  async function testCheckout(payload, checkoutKey) {
+    return request('/api/test-checkout', {
+      method: 'POST',
+      json: payload,
+      headers: { 'X-Idempotency-Key': String(checkoutKey || '') },
+    });
+  }
+
   async function getOrder(ref, token) {
     const data = await request(`/api/orders/${encodeURIComponent(ref)}?t=${encodeURIComponent(token || '')}`);
     return data.order;
@@ -348,6 +356,7 @@
     updateCategory,
     deleteCategory,
     checkout,
+    testCheckout,
     getOrder,
     pushOrder,
     listAdminOrders,

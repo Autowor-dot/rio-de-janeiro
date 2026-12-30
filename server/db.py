@@ -121,6 +121,7 @@ CREATE TABLE IF NOT EXISTS orders (
   network_hint TEXT NOT NULL DEFAULT '',
   hold_expires_at TEXT,
   stock_held INTEGER NOT NULL DEFAULT 0 CHECK (stock_held IN (0, 1)),
+  is_test INTEGER NOT NULL DEFAULT 0 CHECK (is_test IN (0, 1)),
   failure_code TEXT,
   failure_reason TEXT,
   stock_exception TEXT,
@@ -156,6 +157,7 @@ CREATE TABLE IF NOT EXISTS payments (
   phone TEXT NOT NULL,
   network_hint TEXT NOT NULL DEFAULT '',
   livemode INTEGER,
+  is_test INTEGER NOT NULL DEFAULT 0 CHECK (is_test IN (0, 1)),
   channel_provider TEXT,
   idempotency_key TEXT NOT NULL UNIQUE,
   request_hash TEXT NOT NULL DEFAULT '',
@@ -184,6 +186,7 @@ CREATE TABLE IF NOT EXISTS tickets (
   event_venue TEXT NOT NULL DEFAULT '',
   price_tzs INTEGER NOT NULL DEFAULT 0,
   complimentary INTEGER NOT NULL DEFAULT 0 CHECK (complimentary IN (0, 1)),
+  is_test INTEGER NOT NULL DEFAULT 0 CHECK (is_test IN (0, 1)),
   status TEXT NOT NULL DEFAULT 'valid' CHECK (status IN ('valid', 'used', 'cancelled')),
   issued_at TEXT NOT NULL,
   used_at TEXT,
@@ -227,7 +230,7 @@ CREATE TABLE IF NOT EXISTS login_attempts (
 CREATE INDEX IF NOT EXISTS idx_login_attempts_ip ON login_attempts(ip, attempted_at);
 """
 
-SQLITE_SCHEMA_VERSION = 2
+SQLITE_SCHEMA_VERSION = 3
 
 # Tables in foreign-key order (parents first). Used by the SQLite importer,
 # the PostgreSQL migrator's validators and tests.
@@ -313,7 +316,12 @@ def init_db(db_path) -> None:
         conn.execute("PRAGMA journal_mode = WAL")
         conn.execute("PRAGMA synchronous = NORMAL")
         conn.executescript(SCHEMA)
-        # Schema version hook (2 adds login_attempts; additive only).
+        # Additive columns for existing databases (3 adds is_test isolation flags).
+        for table in ("orders", "payments", "tickets"):
+            cols = [r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()]
+            if "is_test" not in cols:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN is_test INTEGER NOT NULL DEFAULT 0 CHECK (is_test IN (0, 1))")
+        # Schema version hook (2 adds login_attempts; 3 adds is_test; additive only).
         conn.execute(f"PRAGMA user_version = {SQLITE_SCHEMA_VERSION}")
     finally:
         conn.close()

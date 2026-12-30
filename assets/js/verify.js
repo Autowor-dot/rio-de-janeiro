@@ -75,7 +75,8 @@
       <dl class="verify-ticket-dl">
         <div><dt>Event</dt><dd>${esc(t.eventTitle)}</dd></div>
         <div><dt>Ticket Holder</dt><dd>${esc(t.customerName)}</dd></div>
-        <div><dt>Ticket Category</dt><dd>${esc(t.categoryName)}${t.complimentary ? ' <span class="ticket-comp-badge">Complimentary</span>' : ''}</dd></div>
+        <div><dt>Ticket Category</dt><dd>${esc(t.categoryName)}${t.complimentary ? ' <span class="ticket-comp-badge">Complimentary</span>' : ''}${t.isTest ? ' <span class="ticket-comp-badge">TEST TICKET</span>' : ''}</dd></div>
+        <div><dt>Ticket Type</dt><dd>${t.isTest ? '<b>TEST — demonstration only (not real admission)</b>' : 'Real ticket'}</dd></div>
         <div><dt>Event Date</dt><dd>${esc(fmtDate(t.eventDate))}${t.eventStartTime ? ` · ${esc(t.eventStartTime)}` : ''}</dd></div>
         <div><dt>Venue</dt><dd>${esc(t.eventVenue || 'Rio de Janeiro, Bukoba')}</dd></div>
         <div><dt>Ticket ID</dt><dd>${esc(t.id)}</dd></div>
@@ -98,19 +99,20 @@
   function renderLookup(data) {
     lastLookup = data;
     const t = data.ticket;
-    if (data.status === 'valid') {
+    const isTest = !!(data.isTest || (t && t.isTest));
+    if (data.status === 'valid' || data.status === 'valid_test') {
       resultEl.innerHTML = `
         <div class="verify-state verify-state--valid">
           <div class="verify-state-head">
             <span class="verify-mark" aria-hidden="true">✓</span>
-            <div><strong>VALID TICKET</strong><span>Not yet used — ready for check-in.</span></div>
+            <div><strong>${isTest ? 'VALID TEST TICKET' : 'VALID TICKET'}</strong><span>${isTest ? 'Demonstration only — not real admission. Ready for test check-in.' : 'Not yet used — ready for check-in.'}</span></div>
           </div>
           ${ticketDetailsHTML(t)}
           <div class="verify-state-actions">
             <button type="button" class="adm-btn adm-btn--gold verify-checkin-btn" id="checkin-btn">Check In Ticket</button>
             <button type="button" class="adm-btn adm-btn--outline" id="scan-next-btn">Scan Next Ticket</button>
           </div>
-          <p class="verify-warn">Press <b>Check In Ticket</b> only when this guest is entering. Check-in can be performed once.</p>
+          <p class="verify-warn">Press <b>Check In Ticket</b> only when this guest is entering. Check-in can be performed once.${isTest ? ' This records a <b>test</b> check-in only — it never admits a real guest.' : ''}</p>
         </div>`;
       $('#checkin-btn')?.addEventListener('click', checkInCurrent);
       $('#scan-next-btn')?.addEventListener('click', scanNext);
@@ -119,7 +121,7 @@
         <div class="verify-state verify-state--used">
           <div class="verify-state-head">
             <span class="verify-mark" aria-hidden="true">!</span>
-            <div><strong>ALREADY USED — DUPLICATE ENTRY REFUSED</strong><span>This ticket has already been checked in and cannot be admitted again.</span></div>
+            <div><strong>ALREADY USED — DUPLICATE ENTRY REFUSED</strong><span>${isTest ? 'This TEST ticket has already been checked in and cannot be used again.' : 'This ticket has already been checked in and cannot be admitted again.'}</span></div>
           </div>
           ${ticketDetailsHTML(t, { checkInNote: 'Already used — do not admit' })}
           <div class="verify-state-actions">
@@ -162,7 +164,7 @@
       <div class="verify-state verify-state--checked">
         <div class="verify-state-head">
           <span class="verify-mark" aria-hidden="true">✓</span>
-          <div><strong>CHECKED IN — ADMIT GUEST</strong><span>Ticket validated and marked as used just now. This ticket cannot be used again.</span></div>
+          <div><strong>${(data.isTest || t.isTest) ? 'TEST TICKET CHECKED IN' : 'CHECKED IN — ADMIT GUEST'}</strong><span>${(data.isTest || t.isTest) ? 'Demonstration check-in recorded. This test ticket cannot be used again and is not real admission.' : 'Ticket validated and marked as used just now. This ticket cannot be used again.'}</span></div>
         </div>
         ${ticketDetailsHTML(t, { checkInNote: 'Checked in successfully' })}
         <div class="verify-state-actions">

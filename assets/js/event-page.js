@@ -237,7 +237,7 @@
       const blocked = Boolean(note) || lines.length === 0;
       payBtn.disabled = blocked;
       payBtn.textContent = !cfg.paymentsEnabled
-        ? 'Continue with Test Booking'
+        ? 'Pay Now — Test Mode'
         : (lines.length ? `Pay ${formatTZS(total)} with Mobile Money` : 'Pay with Mobile Money');
     }
     const err = $('[data-bk-error="items"]');
@@ -320,7 +320,7 @@
     return `<div class="booking-offline" id="booking-offline">
       <p class="eyebrow"><span class="eyebrow-rule" aria-hidden="true"></span> Test Booking Mode</p>
       <h3>Try the booking interface — demonstration only.</h3>
-      <p>Online mobile-money payments are not switched on yet. You can still try the complete booking interface below: choose tickets, enter your details and continue with a test booking. <strong>No payment will be taken, no tickets are issued, and no stock is reserved.</strong> To buy for real, contact Rio de Janeiro on WhatsApp.</p>
+      <p>Online mobile-money payments are not switched on yet. You can complete a full test booking below — press <strong>PAY NOW — TEST MODE</strong> to generate demonstration tickets instantly. <strong>No payment will be taken, nothing is charged, and no real stock is reserved.</strong> Test tickets are labelled TEST and cannot be used for admission. To buy for real, contact Rio de Janeiro on WhatsApp.</p>
       <a class="btn btn-gold" href="${escapeHTML(waUrl(enquiryText))}" target="_blank" rel="noopener noreferrer">Buy Tickets on WhatsApp</a>
     </div>`;
   }
@@ -384,7 +384,6 @@
     const anyForSale = tickets.some((t) => t.active !== false && !t.salesClosed && Number(t.remaining) > 0);
     const networks = cfg.networks || [];
     const onlineForm = paymentsOn && bookable;
-    const testForm = !paymentsOn && bookable;
     const formVisible = bookable;
     let closedNotice = '';
     if (!bookable) {
@@ -480,11 +479,10 @@
 
                 <div class="booking-submit">
                   <button type="submit" id="booking-pay-btn" class="btn btn-gold booking-pay-btn" disabled>Pay with Mobile Money</button>
-                  <p class="booking-pay-note">${paymentsOn ? 'How it works: tap pay and Snippe sends a USSD prompt to your phone. Enter your mobile-money PIN to confirm. Your tickets are issued only after Snippe confirms the payment — never from a screenshot or message.' : 'Demonstration only: no payment will be taken, no USSD prompt will be sent, and no tickets are issued or stock reserved. Your test booking summary stays on this page only.'}</p>
+                  <p class="booking-pay-note">${paymentsOn ? 'How it works: tap pay and Snippe sends a USSD prompt to your phone. Enter your mobile-money PIN to confirm. Your tickets are issued only after Snippe confirms the payment — never from a screenshot or message.' : 'Test mode: pressing Pay Now creates demonstration tickets only. No payment is taken, no USSD prompt is sent, and no real stock is reserved or revenue recorded. Test tickets are labelled TEST and cannot be used for admission.'}</p>
                   <div class="booking-status" id="booking-status" role="status" aria-live="polite"></div>
                 </div>
               </form>` : ''}
-              ${testForm ? `<div id="test-booking-confirmation" class="booking-test-confirmation" hidden aria-live="polite"></div>` : ''}
             </div>
 
             ${paymentReady ? `
@@ -632,45 +630,6 @@
     return 'ck-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
   }
 
-  function showTestBookingConfirmation({ lines, total }) {
-    const box = $('#test-booking-confirmation');
-    const formEl = $('#booking-form');
-    if (!box || !formEl || !state.ev) return;
-    const ev = state.ev;
-    const cust = readForm();
-    const dateLabel = store.formatDateLabel(ev.date) || 'Date to be announced';
-    const timeLabel = [ev.startTime, ev.endTime].filter(Boolean).join(' – ') || 'Time to be announced';
-    const summaryText = lines.map((l) => `${l.qty} x ${l.name}`).join(', ');
-    const waText = `Hello Rio de Janeiro, this is a TEST booking (demonstration only, no payment made). Event: ${ev.title}. Tickets: ${summaryText}. Total shown: ${formatTZS(total)}. Name: ${cust.fullName}.`;
-    box.innerHTML = `
-      <p class="eyebrow"><span class="eyebrow-rule" aria-hidden="true"></span> Test Booking — Demonstration Only</p>
-      <h3 class="booking-subtitle">TEST BOOKING — DEMONSTRATION ONLY</h3>
-      <p class="booking-hint"><strong>No payment was taken and no real tickets were issued.</strong> This confirmation is for interface testing only, cannot be used for admission, and no stock was reserved.</p>
-      <div class="review-event"><strong>${escapeHTML(ev.title)}</strong><span>${escapeHTML(dateLabel)} · ${escapeHTML(timeLabel)}</span><span>${escapeHTML(ev.venue || 'Hamugembe, Bukoba, Kagera, Tanzania')}</span></div>
-      <ul class="review-lines">${lines.map((l) => `<li><span>${l.qty} × ${escapeHTML(l.name)} <small>(${formatTZS(l.unitPrice)} each)</small></span><b>${formatTZS(l.lineTotal)}</b></li>`).join('')}</ul>
-      <div class="review-total"><span>Test total (not charged)</span><strong>${formatTZS(total)}</strong></div>
-      <div class="review-contact">
-        <div><span>Name</span><b>${escapeHTML(cust.fullName || '—')}</b></div>
-        <div><span>Phone</span><b>${escapeHTML(cust.phone || '—')}</b></div>
-        <div><span>Email</span><b>${escapeHTML(cust.email || '—')}</b></div>
-        <div><span>Payment</span><b>TEST ONLY — TZS 0 charged</b></div>
-      </div>
-      <div class="booking-submit">
-        <button type="button" class="btn btn-gold" id="test-booking-edit-btn">Edit Test Booking</button>
-        <a class="btn btn-outline" href="${escapeHTML(waUrl(waText))}" target="_blank" rel="noopener noreferrer">Send Test Summary on WhatsApp</a>
-        <div class="booking-status is-info" role="status">Test booking only. Nothing was charged, reserved or issued.</div>
-      </div>`;
-    box.hidden = false;
-    formEl.hidden = true;
-    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    $('#test-booking-edit-btn')?.addEventListener('click', () => {
-      box.hidden = true;
-      formEl.hidden = false;
-      renderReview();
-      formEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    });
-  }
-
   async function submitBooking(e) {
     e.preventDefault();
     if (state.submitting || !state.ev) return;
@@ -713,9 +672,41 @@
     }
 
     if (!cfg.paymentsEnabled) {
-      // Demonstration only: no checkout API call, no order, no stock
-      // reservation, no payment. The summary stays on this page.
-      showTestBookingConfirmation({ lines, total });
+      // Demonstration checkout: a persistent test order + test tickets are
+      // created server-side (is_test=1). No Snippe call, no charge, and no
+      // genuine stock movement. Idempotent on the checkout key.
+      if (!state.checkoutKey) state.checkoutKey = newCheckoutKey();
+      const tkey = state.checkoutKey;
+      const testPayload = {
+        eventId: state.ev.id,
+        items: lines.map((l) => ({ categoryId: l.categoryId, qty: l.qty })),
+        customer: { fullName: form.fullName.replace(/\s+/g, ' '), phone: form.phone, email: form.email },
+        network: form.network || '',
+      };
+      state.submitting = true;
+      const testBtn = $('#booking-pay-btn');
+      if (testBtn) { testBtn.disabled = true; testBtn.textContent = 'Creating Test Tickets…'; }
+      updateStepperButtons();
+      setBookingStatus('Creating your test tickets…', 'info');
+      try {
+        const result = await store.testCheckout(testPayload, tkey);
+        const order = result.order;
+        state.checkoutKey = null;
+        state.submitting = false;
+        try {
+          sessionStorage.setItem(PENDING_KEY, JSON.stringify({
+            ref: order.ref, path: order.confirmationPath, eventId: state.ev.id, ts: Date.now(),
+          }));
+        } catch (_) { /* storage may be blocked */ }
+        window.location.href = order.confirmationPath || `confirmation.html?ref=${encodeURIComponent(order.ref)}&t=${encodeURIComponent(order.accessToken || '')}`;
+      } catch (err) {
+        state.submitting = false;
+        if (err.status >= 400 && err.status < 500) state.checkoutKey = null;
+        if (testBtn) { testBtn.disabled = false; }
+        updateStepperButtons();
+        renderReview();
+        setBookingStatus(err.message || 'Could not create the test booking. Please try again.', 'error');
+      }
       return;
     }
 

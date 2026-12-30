@@ -91,6 +91,16 @@ class Config:
         return bool(self.snippe_api_key) and self.snippe_mode in ("sandbox", "live")
 
     @property
+    def test_checkout_enabled(self) -> bool:
+        """Demonstration ticketing is available only while real payments are off.
+
+        Test orders live in the same tables with is_test=1, never touch
+        genuine inventory counters or revenue, and are disabled the moment
+        Snippe keys are configured (the real checkout takes over).
+        """
+        return not self.payments_enabled
+
+    @property
     def webhook_enabled(self) -> bool:
         return bool(self.snippe_webhook_secret)
 

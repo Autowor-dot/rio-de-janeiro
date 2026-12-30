@@ -870,6 +870,14 @@ class Service:
     # ======================================================================
     # SERIALISERS
     # ======================================================================
+    @staticmethod
+    def _row_is_test(row) -> bool:
+        """True for demonstration rows (pre-migration rows read as genuine)."""
+        try:
+            return bool(row["is_test"])
+        except (KeyError, IndexError, TypeError):
+            return False
+
     def _base(self, base_url: str = "") -> str:
         base = (base_url or self.cfg.public_base_url or "").rstrip("/")
         return base
@@ -891,6 +899,7 @@ class Service:
             "eventVenue": row["event_venue"],
             "priceTZS": int(row["price_tzs"]),
             "complimentary": bool(row["complimentary"]),
+            "isTest": self._row_is_test(row),
             "status": row["status"],
             "issuedAt": row["issued_at"],
             "usedAt": row["used_at"],
@@ -920,12 +929,14 @@ class Service:
         row = conn.execute("SELECT * FROM payments WHERE order_ref = ?", (order_ref,)).fetchone()
         if not row:
             return None
+        is_test = self._row_is_test(row)
         return {
-            "provider": "Snippe",
-            "providerId": "snippe",
-            "providerLabel": "Snippe",
-            "method": "mobile_money",
-            "methodLabel": "Mobile money (USSD prompt)",
+            "provider": "Test Mode" if is_test else "Snippe",
+            "providerId": "test" if is_test else "snippe",
+            "providerLabel": "Test Mode (simulated)" if is_test else "Snippe",
+            "method": "test_mode" if is_test else "mobile_money",
+            "methodLabel": "Simulated test payment — no money charged" if is_test else "Mobile money (USSD prompt)",
+            "isTest": is_test,
             "reference": row["reference"],
             "status": row["status"],
             "amountTZS": int(row["amount_tzs"]),
@@ -953,6 +964,7 @@ class Service:
             "eventVenue": ev["venue"] if ev else "",
             "kind": row["kind"],
             "complimentary": row["kind"] == "complimentary",
+            "isTest": self._row_is_test(row),
             "source": row["source"],
             "status": row["status"],
             "customerName": row["customer_name"],
@@ -1030,12 +1042,14 @@ class Service:
     def admin_stats(self) -> dict:
         with self._conn() as conn:
             inv = conn.execute("SELECT COUNT(*) AS n, COALESCE(SUM(sold),0) AS sold, COALESCE(SUM(reserved),0) AS reserved, COALESCE(SUM(total_qty),0) AS total FROM ticket_categories").fetchone()
-            paid = conn.execute("SELECT COUNT(*) AS n, COALESCE(SUM(total_tzs),0) AS revenue FROM orders WHERE status = 'completed' AND kind = 'paid'").fetchone()
-            pending = conn.execute("SELECT COUNT(*) AS n FROM orders WHERE status IN ('pending','processing')").fetchone()
-            comp = conn.execute("SELECT COUNT(*) AS n FROM orders WHERE kind = 'complimentary' AND status = 'completed'").fetchone()
-            tickets = conn.execute("SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN complimentary = 1 THEN 1 ELSE 0 END),0) AS comp, COALESCE(SUM(CASE WHEN status = 'used' THEN 1 ELSE 0 END),0) AS used FROM tickets").fetchone()
+            paid = conn.execute("SELECT COUNT(*) AS n, COALESCE(SUM(total_tzs),0) AS revenue FROM orders WHERE status = 'completed' AND kind = 'paid' AND COALESCE(is_test,0) = 0").fetchone()
+            pending = conn.execute("SELECT COUNT(*) AS n FROM orders WHERE status IN ('pending','processing') AND COALESCE(is_test,0) = 0").fetchone()
+            comp = conn.execute("SELECT COUNT(*) AS n FROM orders WHERE kind = 'complimentary' AND status = 'completed' AND COALESCE(is_test,0) = 0").fetchone()
+            tickets = conn.execute("SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN complimentary = 1 THEN 1 ELSE 0 END),0) AS comp, COALESCE(SUM(CASE WHEN status = 'used' THEN 1 ELSE 0 END),0) AS used FROM tickets WHERE COALESCE(is_test,0) = 0").fetchone()
             events = conn.execute("SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN status = 'published' THEN 1 ELSE 0 END),0) AS pub FROM events").fetchone()
-            orders = conn.execute("SELECT COUNT(*) AS n FROM orders").fetchone()
+            orders = conn.execute("SELECT COUNT(*) AS n FROM orders WHERE COALESCE(is_test,0) = 0").fetchone()
+            test_orders = conn.execute("SELECT COUNT(*) AS n, COALESCE(SUM(total_tzs),0) AS revenue FROM orders WHERE COALESCE(is_test,0) = 1 AND status = 'completed'").fetchone()
+            test_tickets = conn.execute("SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN status = 'used' THEN 1 ELSE 0 END),0) AS used FROM tickets WHERE COALESCE(is_test,0) = 1").fetchone()
         return {
             "eventsTotal": events["n"],
             "eventsPublished": events["pub"],
@@ -1052,6 +1066,10 @@ class Service:
             "complimentaryTickets": int(tickets["comp"]),
             "ticketsCheckedIn": int(tickets["used"]),
             "ordersTotal": int(orders["n"]),
+            "testOrders": int(test_orders["n"]),
+            "testRevenueTZS": int(test_orders["revenue"]),
+            "testTicketsIssued": int(test_tickets["n"]),
+            "testTicketsCheckedIn": int(test_tickets["used"]),
         }
 
     def admin_overview(self) -> dict:
@@ -1281,6 +1299,128 @@ class Service:
 
         # -- start the payment at Snippe (outside the DB transaction) --------
         self._start_snippe_payment(new_ref, even_if_provider_disabled=False, base_url=base_url)
+        with self._conn() as conn:
+            return self._load_order_public(conn, new_ref, base_url), False
+
+    def test_checkout(self, payload: Mapping[str, Any], checkout_key: str = "", base_url: str = "") -> tuple[dict, bool]:
+        """Demonstration checkout, available only while real payments are off.
+
+        Creates one persistent test order (``is_test=1``) with a simulated
+        completed test payment and individually generated test tickets in a
+        single transaction. No Snippe call is made, no money is charged,
+        genuine inventory counters (sold/reserved) are NOT touched, and idempotent
+        replay on the checkout key never duplicates tickets. Test tokens carry
+        a ``test_`` prefix so they can never be confused with real admission
+        tokens. Returns ``(order_dict, replayed)`` (customer view).
+        """
+        if not isinstance(payload, Mapping):
+            raise ApiError(400, "Invalid request body.", "validation_error")
+        key = str(checkout_key or payload.get("checkoutKey") or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9_-]{8,80}", key):
+            raise ApiError(400, "Missing or invalid checkout key. Please reload the page and try again.", "validation_error")
+        if self.cfg.payments_enabled:
+            raise ApiError(409, "Test booking is disabled while real payments are configured.", "test_mode_disabled")
+
+        event_id = str(payload.get("eventId") or "").strip()
+        event = self.get_public_event(event_id)
+        items = self._clean_items(payload.get("items"))
+        customer = self._clean_customer(payload, require_email=True)
+        network = self._clean_network(payload.get("network"), customer["phone"])
+
+        with self._conn() as conn:
+            existing = conn.execute("SELECT ref FROM orders WHERE checkout_key = ?", (key,)).fetchone()
+        if existing:
+            with self._conn() as conn:
+                return self._load_order_public(conn, existing["ref"], base_url), True
+
+        now_dt = db.now_dt()
+        now = db.to_iso(now_dt)
+        new_ref = ""
+        replay_ref = ""
+        try:
+            with self._conn() as conn:
+                with db.write_tx(conn):
+                    again = conn.execute("SELECT ref FROM orders WHERE checkout_key = ?", (key,)).fetchone()
+                    if again:
+                        replay_ref = again["ref"]
+                    else:
+                        ev = conn.execute("SELECT * FROM events WHERE id = ? FOR SHARE", (event_id,)).fetchone()
+                        today = db.today_eat()
+                        if not ev or ev["status"] != "published":
+                            raise ApiError(404, "This event is not available for booking.", "event_unavailable")
+                        if ev["archive_as_past"] or (ev["date"] and ev["date"] < today):
+                            raise ApiError(409, "Ticket sales for this event have closed.", "event_unavailable")
+                        locked: dict[str, Any] = {}
+                        for cid in sorted({item["categoryId"] for item in items}):
+                            row = conn.execute(
+                                "SELECT * FROM ticket_categories WHERE id = ? AND event_id = ? FOR UPDATE",
+                                (cid, event_id),
+                            ).fetchone()
+                            if row:
+                                locked[cid] = row
+                        total = 0
+                        lines: list[dict] = []
+                        for item in items:
+                            cat = locked.get(item["categoryId"])
+                            if not cat or not cat["active"]:
+                                raise ApiError(409, "A selected ticket category is no longer available. Please reload the page and choose again.", "category_unavailable")
+                            if self._sales_closed(cat, today):
+                                raise ApiError(409, f"Ticket sales for “{cat['name']}” have closed.", "sales_closed")
+                            remaining = self._category_remaining(cat)
+                            if item["qty"] > remaining:
+                                if remaining <= 0:
+                                    raise ApiError(409, f"“{cat['name']}” is sold out.", "insufficient_stock", {"categoryId": cat["id"], "remaining": 0})
+                                raise ApiError(409, f"Only {remaining} ticket(s) of “{cat['name']}” are still available.", "insufficient_stock", {"categoryId": cat["id"], "remaining": remaining})
+                            lines.append({"cat": cat, "qty": item["qty"], "unit": int(cat["price_tzs"])})
+                            total += int(cat["price_tzs"]) * item["qty"]
+                        if total < MIN_ONLINE_AMOUNT_TZS:
+                            raise ApiError(400, f"Test booking requires a total of at least TZS {MIN_ONLINE_AMOUNT_TZS:,}.", "validation_error")
+                        new_ref = self._unique_order_ref(conn)
+                        test_ref = "TEST-" + new_ref
+                        cur = conn.execute(
+                            """INSERT INTO orders (ref, event_id, kind, source, status, customer_name, customer_phone, customer_email,
+                               total_tzs, value_tzs, currency, access_token, checkout_key, payment_reference, payment_phone, network_hint,
+                               hold_expires_at, stock_held, is_test, created_at, updated_at, completed_at)
+                               VALUES (?, ?, 'paid', 'online', 'completed', ?, ?, ?, ?, ?, 'TZS', ?, ?, ?, ?, ?, NULL, 0, 1, ?, ?, ?)
+                               ON CONFLICT (checkout_key) DO NOTHING""",
+                            (new_ref, event_id, customer["fullName"], customer["phone"], customer["email"], total, total,
+                             new_token(24), key, test_ref, customer["phone"], network, now, now, now),
+                        )
+                        if cur.rowcount != 1:
+                            raise _ReplayRace(key)
+                        for line in lines:
+                            cat = line["cat"]
+                            conn.execute(
+                                """INSERT INTO order_items (order_id, category_id, category_name, unit_price_tzs, qty, line_total_tzs)
+                                   VALUES (?, ?, ?, ?, ?, ?)""",
+                                (new_ref, cat["id"], cat["name"], line["unit"], line["qty"], line["unit"] * line["qty"]),
+                            )
+                        conn.execute(
+                            """INSERT INTO payments (reference, order_ref, provider, method, amount_tzs, currency, status, phone, network_hint,
+                               livemode, is_test, channel_provider, idempotency_key, request_hash, expires_at, last_checked_at, created_at, updated_at, completed_at, raw_json)
+                               VALUES (?, ?, 'test', 'test_mode', ?, 'TZS', 'completed', ?, ?, 0, 1, NULL, ?, '', NULL, NULL, ?, ?, ?, ?)""",
+                            (test_ref, new_ref, total, customer["phone"], network,
+                             ("test-" + new_ref)[:30], now, now, now, '{"test_mode": true, "charged": false}'),
+                        )
+                        seq = 0
+                        for line in lines:
+                            cat = line["cat"]
+                            for _ in range(line["qty"]):
+                                seq += 1
+                                conn.execute(
+                                    """INSERT INTO tickets (id, token, order_ref, event_id, category_id, category_name, seq, customer_name, event_title,
+                                       event_date, event_start_time, event_venue, price_tzs, complimentary, is_test, status, issued_at)
+                                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, 'valid', ?)""",
+                                    (f"{new_ref}-{seq:02d}", "test_" + new_token(24), new_ref, event_id, cat["id"], cat["name"], seq,
+                                     customer["fullName"], ev["title"], ev["date"], ev["start_time"], ev["venue"], line["unit"], now),
+                                )
+        except _ReplayRace as race:
+            with self._conn() as conn:
+                again = conn.execute("SELECT ref FROM orders WHERE checkout_key = ?", (race.checkout_key,)).fetchone()
+            replay_ref = again["ref"] if again else ""
+        if replay_ref:
+            with self._conn() as conn:
+                return self._load_order_public(conn, replay_ref, base_url), True
         with self._conn() as conn:
             return self._load_order_public(conn, new_ref, base_url), False
 
@@ -2080,8 +2220,9 @@ class Service:
         ticket = self._ticket_json(row, base_url)
         order = conn.execute("SELECT ref, status, kind, event_id FROM orders WHERE ref = ?", (row["order_ref"],)).fetchone()
         order_status = order["status"] if order else ""
+        is_test = self._row_is_test(row)
         if row["status"] == "valid":
-            state = "valid"
+            state = "valid_test" if is_test else "valid"
         elif row["status"] == "used":
             state = "already_used"
         else:
@@ -2092,6 +2233,8 @@ class Service:
             "orderStatus": order_status,
             "orderKind": order["kind"] if order else "",
             "complimentary": bool(row["complimentary"]),
+            "isTest": is_test,
+            "test": is_test,
         }
 
     def staff_lookup_ticket(self, token: Any, base_url: str = "") -> dict:

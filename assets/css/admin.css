@@ -1546,15 +1546,6 @@
   text-transform: uppercase;
 }
 .booking-offline p:not(.eyebrow) { color: var(--muted); font-size: .8125rem; line-height: 1.7; }
-.booking-test-confirmation {
-  display: grid;
-  gap: 1rem;
-  padding: 1.25rem;
-  border: 1px solid var(--gold);
-  background: rgba(7, 6, 8, .5);
-}
-.booking-test-confirmation[hidden],
-.booking-form[hidden] { display: none; }
 
 /* --------------------------------------------------------------------------
    Order confirmation / customer tickets page

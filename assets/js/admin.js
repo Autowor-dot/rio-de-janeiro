@@ -215,6 +215,7 @@
       categoriesTotal: 0, inventoryTotal: 0, ticketsSold: 0, ticketsReserved: 0, ticketsRemaining: 0,
       verifiedRevenueTZS: 0, paidOrders: 0, pendingOrders: 0, complimentaryOrders: 0,
       ticketsIssued: 0, complimentaryTickets: 0, ticketsCheckedIn: 0, ordersTotal: 0,
+      testOrders: 0, testRevenueTZS: 0, testTicketsIssued: 0, testTicketsCheckedIn: 0,
     };
   }
 
@@ -249,7 +250,7 @@
     } else if (enabled && !webhookOk) {
       notice = `<div class="admin-notice"><strong>Online payments are enabled (${escapeHTML(mode)} mode), but the webhook signing secret is not configured.</strong> Payments can only be confirmed by server-side status checks; set <code>SNIPPE_WEBHOOK_SECRET</code> and register the webhook to receive instant confirmations.</div>`;
     } else {
-      notice = `<div class="admin-notice"><strong>Online payments are NOT configured on this server.</strong> Customers can browse events and see live availability, but the online checkout is disabled. Payment-required manual orders are refused; complimentary manual orders, orders, inventory and check-in work normally.</div>`;
+      notice = `<div class="admin-notice"><strong>Online payments are NOT configured on this server — TEST MODE is active.</strong> Customers can complete a clearly labelled test booking (simulated payment, TZS 0 charged, no genuine stock or revenue movement) and generate demonstration QR tickets for verification practice. Payment-required manual orders are refused; complimentary manual orders, orders, inventory and check-in work normally.</div>`;
     }
     const wrap = $('#overview-system');
     if (wrap) wrap.innerHTML = notice;
@@ -281,6 +282,10 @@
       ['Tickets Reserved', s.ticketsReserved, 'Held by pending payment requests'],
       ['Tickets Remaining', s.ticketsRemaining, 'Available for sale now'],
       ['Checked In', s.ticketsCheckedIn, `of ${s.ticketsIssued} issued tickets`],
+      ['Test Orders', s.testOrders || 0, 'TEST MODE · excluded from verified revenue'],
+      ['Test Revenue (simulated)', store.formatTZS(s.testRevenueTZS || 0), 'TEST ONLY · TZS 0 actually charged'],
+      ['Test Tickets Issued', s.testTicketsIssued || 0, 'Demonstration tickets generated'],
+      ['Test Tickets Checked In', s.testTicketsCheckedIn || 0, 'Test-mode scans only · separate from real check-ins'],
     ].map(([label, num, note]) => `
       <div class="stat-tile">
         <div class="stat-label">${label}</div>
@@ -663,9 +668,11 @@
     <div class="admin-table-wrap"><table class="admin-table orders-table">
       <thead><tr><th>Order</th><th>Event</th><th>Customer</th><th>Categories &amp; Qty</th><th>Total</th><th>Payment</th><th>Status</th><th>Order Date</th><th>Actions</th></tr></thead>
       <tbody>${ordersList.map((o) => {
-        const kindBadge = o.kind === 'complimentary'
-          ? '<span class="kind-badge kind-badge--comp">Complimentary</span>'
-          : '<span class="kind-badge">Paid</span>';
+        const kindBadge = o.isTest
+          ? '<span class="kind-badge kind-badge--comp">TEST</span>'
+          : (o.kind === 'complimentary'
+            ? '<span class="kind-badge kind-badge--comp">Complimentary</span>'
+            : '<span class="kind-badge">Paid</span>');
         const sourceBadge = o.source === 'admin' ? '<span class="kind-badge kind-badge--admin">Admin</span>' : '';
         const payRef = o.paymentReference ? `<code class="inv-ref">${escapeHTML(o.paymentReference)}</code>` : '—';
         return `<tr data-order-ref="${escapeHTML(o.ref)}">
@@ -763,6 +770,7 @@
           <div class="od-badges">
             ${orderStatusInfo(o.status)}
             ${isComp ? '<span class="kind-badge kind-badge--comp">Complimentary</span>' : '<span class="kind-badge">Paid order</span>'}
+            ${o.isTest ? '<span class="kind-badge kind-badge--comp">TEST MODE — DEMONSTRATION ONLY</span>' : ''}
             <span class="kind-badge ${o.source === 'admin' ? 'kind-badge--admin' : ''}">${o.source === 'admin' ? 'Created by admin' : 'Online checkout'}</span>
           </div>
         </div>
@@ -813,12 +821,14 @@
           <strong>${escapeHTML(store.formatTZS(o.totalTZS))}</strong>
         </div>
         ${isComp ? `<p class="od-note">Complimentary order — ticket value ${escapeHTML(store.formatTZS(o.valueTZS))} is recorded for reference only and is <b>not</b> included in verified revenue.</p>` : ''}
+        ${o.isTest ? `<p class="od-note"><b>TEST MODE order — simulated payment, TZS 0 charged.</b> Excluded from verified revenue and genuine inventory; its tickets are demonstration only and are checked in separately from real tickets.</p>` : ''}
       </section>
 
       <section class="od-block">
         <h4>Payment</h4>
         ${pay ? `<dl class="od-dl od-dl--cols">
-          <div><dt>Provider</dt><dd>${escapeHTML(pay.providerLabel || 'Snippe')} · mobile money</dd></div>
+          <div><dt>Provider</dt><dd>${o.isTest ? `${escapeHTML(pay.providerLabel || 'Test Mode')} · Simulated test payment (TZS 0 charged)` : `${escapeHTML(pay.providerLabel || 'Snippe')} · mobile money`}</dd></div>
+          ${o.isTest ? '<div><dt>Order type</dt><dd><b>TEST MODE — demonstration only</b></dd></div>' : ''}
           <div><dt>Payment status</dt><dd>${orderStatusInfo(pay.status)}</dd></div>
           <div><dt>Payment reference</dt><dd><code class="inv-ref">${escapeHTML(pay.reference)}</code></dd></div>
           <div><dt>Amount</dt><dd>${escapeHTML(store.formatTZS(pay.amountTZS))} ${escapeHTML(pay.currency || 'TZS')}</dd></div>
@@ -840,7 +850,7 @@
             <div class="od-ticket-qr"><canvas data-order-qr="${escapeHTML(t.verifyUrl)}" role="img" aria-label="QR code for ticket ${escapeHTML(t.id)}"></canvas></div>
             <div class="od-ticket-info">
               <strong>${escapeHTML(t.id)}</strong>
-              <span>${escapeHTML(t.categoryName)} ${t.complimentary ? '<em class="kind-badge kind-badge--comp">Complimentary</em>' : ''}</span>
+              <span>${escapeHTML(t.categoryName)} ${t.complimentary ? '<em class="kind-badge kind-badge--comp">Complimentary</em>' : ''}${t.isTest ? '<em class="kind-badge kind-badge--comp">TEST</em>' : ''}</span>
               <span>${escapeHTML(t.customerName)}</span>
               <span class="od-ticket-status">${t.status === 'valid' ? '<b class="sys-ok">Valid</b>' : t.status === 'used' ? `Used${t.usedAt ? ` · ${escapeHTML(store.formatDateTime(t.usedAt))}` : ''}${t.usedBy ? ` · by ${escapeHTML(t.usedBy)}` : ''}` : `<b class="sys-off">${escapeHTML(String(t.status).toUpperCase())}</b>`}</span>
               <span class="od-ticket-actions">
