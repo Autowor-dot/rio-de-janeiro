@@ -1362,6 +1362,47 @@ class TicketingTests(unittest.TestCase):
         self.assertEqual(c2["testIssued"], 0)
         self.assertTrue(self.public_event(ev["id"])["purchasable"])
 
+    def test_20_event_dashboard_stats_are_separate_and_consistent(self):
+        ev_a = self.create_event(categories=[{"name": "Normal", "description": "", "priceTZS": 5000, "quantity": 4, "salesCloseDate": ""}])
+        ev_b = self.create_event(categories=[{"name": "Normal", "description": "", "priceTZS": 7000, "quantity": 3, "salesCloseDate": ""}])
+        a_cat = self.category(ev_a, "Normal")
+        b_cat = self.category(ev_b, "Normal")
+
+        def stats_for(event_id):
+            ov = self.admin("GET", "/api/admin/overview").body
+            return ov, next(e for e in ov["events"] if e["eventId"] == event_id)
+
+        # A: paused checkout holds 2 of 4 -> reserved, not sold, revenue 0.
+        r, _, _ = self.checkout(ev_a["id"], [(a_cat["id"], 2)], pause=True)
+        o = r.body["order"]
+        _, a_hold = stats_for(ev_a["id"])
+        self.assertEqual((a_hold["sold"], a_hold["reserved"], a_hold["remaining"], a_hold["revenueTZS"], a_hold["pendingPayments"]), (0, 2, 2, 0, 1))
+
+        # Duplicate completed deliveries (fresh webhook ids) count revenue once.
+        for _ in range(2):
+            status, body = self.deliver(self.webhook_envelope(o["paymentReference"], "payment.completed"))
+            self.assertEqual(status, 200, body)
+        _, a_done = stats_for(ev_a["id"])
+        self.assertEqual(
+            (a_done["capacity"], a_done["sold"], a_done["reserved"], a_done["remaining"],
+             a_done["successfulPayments"], a_done["revenueTZS"], a_done["pendingPayments"], a_done["salesPerformancePct"]),
+            (4, 2, 0, 2, 1, 10000, 0, 50.0),
+        )
+
+        # B: a failed payment never counts as sold or revenue.
+        rb, _, _ = self.checkout(ev_b["id"], [(b_cat["id"], 1)], last_digit="0")
+        ob = rb.body["order"]
+        token_b = ob["confirmationUrl"].split("t=", 1)[1]
+        self.wait_order(ob["ref"], token_b, "failed", timeout=8)
+        ov, b_stats = stats_for(ev_b["id"])
+        self.assertEqual(
+            (b_stats["capacity"], b_stats["sold"], b_stats["remaining"], b_stats["successfulPayments"], b_stats["revenueTZS"], b_stats["failedPayments"]),
+            (3, 0, 3, 0, 0, 1),
+        )
+        totals = ov["eventTotals"]
+        for key in ("capacity", "sold", "reserved", "remaining", "successfulPayments", "revenueTZS", "pendingPayments", "failedPayments", "testTicketsIssued"):
+            self.assertEqual(totals[key], sum(e[key] for e in ov["events"]), key)
+
     def test_zz_login_throttle(self):
         saw_429 = False
         for _ in range(12):

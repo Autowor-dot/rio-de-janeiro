@@ -100,6 +100,7 @@ class RioServer(ThreadingHTTPServer):
         self.cfg = cfg
         self.service = service
         self.throttle = LoginThrottle()
+        self._rio_last_cleanup = 0.0
         self._cleanup_stop = threading.Event()
         self._cleanup_thread: threading.Thread | None = None
 
@@ -302,10 +303,35 @@ class RioHandler(BaseHTTPRequestHandler):
             except Exception:
                 pass
 
+    def _maybe_cleanup(self, path: str) -> None:
+        """Opportunistic hold expiry for serverless hosting.
+
+        The long-running server has a background cleanup thread, but Vercel
+        Functions do not — without this, expired reservations would linger
+        in `reserved` until that order's own confirmation page polls.
+        Throttled to once per 30s per server/instance and only on public
+        availability/checkout traffic; failures are ignored (next request
+        retries) and cleanup itself is idempotent and lock-protected.
+        """
+        if not (path.startswith("/api/events") or path in ("/api/checkout", "/api/test-checkout")):
+            return
+        now = time.monotonic()
+        if now - getattr(self.server, "_rio_last_cleanup", 0.0) < 30:
+            return
+        try:
+            self.server._rio_last_cleanup = now
+        except Exception:
+            return
+        try:
+            self.svc.cleanup_expired()
+        except Exception:
+            pass
+
     # -- API routing -------------------------------------------------------
     def _handle_api(self, method: str, path: str, query: dict) -> None:
         svc = self.svc
         base = self._base_url()
+        self._maybe_cleanup(path)
 
         if path == "/healthz" and method == "GET":
             self._json(200, {"ok": True, "time": db.now_iso()})

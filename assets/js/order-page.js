@@ -57,6 +57,16 @@
     return `${contact.whatsappBase || 'https://wa.me/255714948693'}?text=${encodeURIComponent(message)}`;
   }
 
+  function hideRioLoader() {
+    const el = document.getElementById('rio-loader');
+    if (!el || el.dataset.done) return;
+    el.dataset.done = '1';
+    el.classList.add('is-hidden');
+    setTimeout(() => el.remove(), 650);
+  }
+  // Failsafe: never leave the branded loader stuck on screen.
+  setTimeout(hideRioLoader, 8000);
+
   function fmtDate(iso) {
     return store.formatDateLabel(iso) || '';
   }
@@ -272,6 +282,7 @@
   }
 
   function renderCompleted(o) {
+    hideRioLoader();
     const tickets = o.tickets || [];
     const isComp = o.kind === 'complimentary';
     const isTest = !!o.isTest;
@@ -428,6 +439,7 @@
   }
 
   function renderPending(o) {
+    hideRioLoader();
     const isProcessing = o.status === 'processing';
     const net = networkLabel(o);
     setHero(
@@ -549,6 +561,7 @@
 
   /* -------------------------------------------------- FAILED / CANCELLED ETC. */
   function renderUnsuccessful(o) {
+    hideRioLoader();
     const status = o.status;
     const meta = {
       failed: {
@@ -618,6 +631,7 @@
 
   /* ---------------------------------------------------------------- ROUTING */
   function renderNotFound(message) {
+    hideRioLoader();
     setHero('Order Not Found', 'We could not find <em>that order.</em>', '');
     document.title = 'Order Not Found | Rio de Janeiro';
     root.innerHTML = `

@@ -1088,9 +1088,88 @@ class Service:
             "testTicketsCheckedIn": int(test_tickets["used"]),
         }
 
+    def event_stats(self) -> list[dict]:
+        """Per-published-event sales figures for the admin overview.
+
+        Genuine figures use the maintained ticket_categories counters
+        (sold/reserved) and genuine orders only (is_test=0, kind='paid'):
+        revenue and successful-payment counts count completed orders once
+        (webhook/state-machine idempotency means a duplicate delivery can
+        never double-count). Test tickets are reported separately and are
+        excluded from every genuine figure.
+        """
+        with self._conn() as conn:
+            events = conn.execute(
+                "SELECT id, title, date FROM events WHERE status = 'published' "
+                "ORDER BY (date = '') ASC, date ASC, start_time ASC, created_at ASC"
+            ).fetchall()
+            cats = {
+                r["event_id"]: r
+                for r in conn.execute(
+                    "SELECT event_id, COALESCE(SUM(total_qty),0) AS capacity, "
+                    "COALESCE(SUM(sold),0) AS sold, COALESCE(SUM(reserved),0) AS reserved "
+                    "FROM ticket_categories GROUP BY event_id"
+                ).fetchall()
+            }
+            orders = {
+                r["event_id"]: r
+                for r in conn.execute(
+                    "SELECT event_id, "
+                    "COALESCE(SUM(CASE WHEN status = 'completed' AND kind = 'paid' THEN 1 ELSE 0 END),0) AS successful_payments, "
+                    "COALESCE(SUM(CASE WHEN status = 'completed' AND kind = 'paid' THEN total_tzs ELSE 0 END),0) AS revenue_tzs, "
+                    "COALESCE(SUM(CASE WHEN status IN ('pending','processing') THEN 1 ELSE 0 END),0) AS pending_payments, "
+                    "COALESCE(SUM(CASE WHEN status IN ('failed','cancelled','expired') THEN 1 ELSE 0 END),0) AS failed_payments "
+                    "FROM orders WHERE COALESCE(is_test,0) = 0 GROUP BY event_id"
+                ).fetchall()
+            }
+            tests = {
+                r["event_id"]: int(r["n"])
+                for r in conn.execute(
+                    "SELECT event_id, COUNT(*) AS n FROM tickets WHERE COALESCE(is_test,0) = 1 GROUP BY event_id"
+                ).fetchall()
+            }
+        out = []
+        for ev in events:
+            c = cats.get(ev["id"])
+            o = orders.get(ev["id"])
+            capacity = int(c["capacity"]) if c else 0
+            sold = int(c["sold"]) if c else 0
+            reserved = int(c["reserved"]) if c else 0
+            out.append({
+                "eventId": ev["id"],
+                "title": ev["title"],
+                "date": ev["date"],
+                "capacity": capacity,
+                "sold": sold,
+                "reserved": reserved,
+                "remaining": max(0, capacity - sold - reserved),
+                "successfulPayments": int(o["successful_payments"]) if o else 0,
+                "revenueTZS": int(o["revenue_tzs"]) if o else 0,
+                "pendingPayments": int(o["pending_payments"]) if o else 0,
+                "failedPayments": int(o["failed_payments"]) if o else 0,
+                "testTicketsIssued": tests.get(ev["id"], 0),
+                "salesPerformancePct": round(sold / capacity * 100, 1) if capacity > 0 else 0.0,
+            })
+        return out
+
     def admin_overview(self) -> dict:
+        stats = self.admin_stats()
+        events = self.event_stats()
+        totals = {
+            "capacity": sum(e["capacity"] for e in events),
+            "sold": sum(e["sold"] for e in events),
+            "reserved": sum(e["reserved"] for e in events),
+            "remaining": sum(e["remaining"] for e in events),
+            "successfulPayments": sum(e["successfulPayments"] for e in events),
+            "revenueTZS": sum(e["revenueTZS"] for e in events),
+            "pendingPayments": sum(e["pendingPayments"] for e in events),
+            "failedPayments": sum(e["failedPayments"] for e in events),
+            "testTicketsIssued": sum(e["testTicketsIssued"] for e in events),
+        }
         return {
-            "stats": self.admin_stats(),
+            "stats": stats,
+            "events": events,
+            "eventTotals": totals,
             "paymentsEnabled": self.cfg.payments_enabled,
             "snippeMode": self.cfg.snippe_mode,
             "webhookConfigured": self.cfg.webhook_enabled,

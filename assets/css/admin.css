@@ -1239,6 +1239,55 @@
   animation: rioPulse 2.2s ease-out infinite;
   vertical-align: middle;
 }
+/* --------------------------------------------------------------------------
+   Rio branded loader (event / confirmation / staff verification pages)
+   -------------------------------------------------------------------------- */
+.rio-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  background: #070608;
+  transition: opacity .5s ease;
+}
+.rio-loader.is-hidden { opacity: 0; pointer-events: none; }
+.rio-loader-inner { display: grid; justify-items: center; gap: 1.1rem; padding: 2rem; }
+.rio-loader-mark { position: relative; width: 168px; height: 168px; display: grid; place-items: center; }
+.rio-loader-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(212, 175, 106, .22);
+  border-top-color: var(--gold);
+  border-right-color: var(--burgundy-soft);
+  animation: rio-spin 1.4s linear infinite;
+}
+.rio-loader-logo { width: 118px; height: auto; border-radius: 50%; animation: rio-pulse 2.2s ease-in-out infinite; }
+.rio-loader-text { color: var(--gold); letter-spacing: .28em; font-size: .72rem; font-weight: 700; text-transform: uppercase; text-align: center; }
+@keyframes rio-spin { to { transform: rotate(360deg); } }
+@keyframes rio-pulse { 0%, 100% { opacity: .82; transform: scale(.985); } 50% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .rio-loader { transition: none; }
+  .rio-loader-ring, .rio-loader-logo { animation: none; }
+}
+
+/* Per-event dashboard statistics */
+.event-stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; }
+.event-stat-card { border: 1px solid var(--line); background: rgba(7, 6, 8, .45); padding: 1.1rem; display: grid; gap: .8rem; }
+.event-stat-head { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; flex-wrap: wrap; }
+.event-stat-head h3 { margin: 0; font-family: var(--font-display); font-size: 1.05rem; }
+.event-stat-head span { color: var(--muted); font-size: .78rem; }
+.event-stat-main { display: flex; align-items: baseline; gap: .6rem; flex-wrap: wrap; }
+.event-stat-main strong { font-size: 1.5rem; color: var(--gold); }
+.event-stat-bar { height: 8px; border-radius: 999px; overflow: hidden; background: rgba(255,255,255,.08); }
+.event-stat-bar span { display: block; height: 100%; background: var(--gold); }
+.event-stat-dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: .5rem .9rem; }
+.event-stat-dl div { display: grid; gap: .15rem; }
+.event-stat-dl dt { font-size: .68rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.event-stat-dl dd { margin: 0; font-weight: 700; }
+@media (max-width: 680px) { .event-stats-grid { grid-template-columns: minmax(0, 1fr); } }
+
 .booking-panel {
   position: relative;
   min-width: 0;

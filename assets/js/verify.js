@@ -49,6 +49,16 @@
     return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
   }
 
+  function hideRioLoader() {
+    const el = $('#rio-loader');
+    if (!el || el.dataset.done) return;
+    el.dataset.done = '1';
+    el.classList.add('is-hidden');
+    setTimeout(() => el.remove(), 650);
+  }
+  // Failsafe: never leave the branded loader stuck on screen.
+  setTimeout(hideRioLoader, 8000);
+
   /** Accepts a raw token, a full verification URL, or a full URL with extra params. */
   function extractToken(raw) {
     let value = String(raw || '').trim();
@@ -337,7 +347,7 @@
     resultEl.innerHTML = `<div class="verify-state verify-state--loading"><span class="confirm-spinner" aria-hidden="true"></span><strong>Checking staff session…</strong></div>`;
     const next = 'verify.html' + window.location.search;
     const user = await auth.requireAuth(next);
-    if (!user || !user.authenticated) return;
+    if (!user || !user.authenticated) { hideRioLoader(); return; }
     const staff = $('#staff-email');
     if (staff) staff.textContent = user.email || '';
     try { await store.ready(); } catch (_) { /* lookup will show its own error */ }
@@ -348,5 +358,6 @@
     } else {
       renderIdle();
     }
+    hideRioLoader();
   })();
 })();

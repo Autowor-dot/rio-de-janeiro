@@ -257,6 +257,13 @@ class TestTicketingTests(unittest.TestCase):
         pub_vip = next(t for t in pub["tickets"] if t["name"] == "VIP")
         self.assertEqual((pub_normal["sold"], pub_normal["reserved"], pub_normal["remaining"], pub_normal["testIssued"]), (0, 0, 300, 2))
         self.assertEqual((pub_vip["sold"], pub_vip["reserved"], pub_vip["remaining"], pub_vip["testIssued"]), (0, 0, 30, 1))
+        ov = self.admin("GET", "/api/admin/overview").body
+        es = next(e for e in ov["events"] if e["eventId"] == self.event["id"])
+        self.assertEqual(
+            (es["capacity"], es["sold"], es["reserved"], es["remaining"], es["successfulPayments"], es["revenueTZS"], es["testTicketsIssued"]),
+            (335, 0, 0, 335, 0, 0, 3),
+        )
+        self.assertEqual(ov["eventTotals"]["testTicketsIssued"], sum(e["testTicketsIssued"] for e in ov["events"]))
 
     def test_02_replay_same_key_never_duplicates(self):
         normal = self.category("Normal")

@@ -16,6 +16,13 @@
   <link rel="stylesheet" href="assets/css/admin.css">
 </head>
 <body class="public-event-page confirmation-page" data-page="confirmation">
+  <div class="rio-loader" id="rio-loader" role="status" aria-label="Loading">
+    <div class="rio-loader-inner">
+      <span class="rio-loader-mark"><span class="rio-loader-ring" aria-hidden="true"></span><img class="rio-loader-logo" src="assets/images/logo.png" alt="Rio de Janeiro" width="452" height="463"></span>
+      <span class="rio-loader-text">Rio de Janeiro · Bukoba</span>
+    </div>
+  </div>
+  <script>setTimeout(function(){var l=document.getElementById('rio-loader');if(l){l.classList.add('is-hidden');setTimeout(function(){l.remove();},650);}},8000);</script>
   <a class="skip-link" href="#main">Skip to content</a>
   <div data-site-header></div>
 

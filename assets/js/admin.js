@@ -74,6 +74,7 @@
 
   // manual order state
   let moMode = 'complimentary';
+  let savingEvent = false;
   // order-detail live refresh (pending / processing orders only)
   let orderPollTimer = null;
 
@@ -292,6 +293,32 @@
         <div class="stat-num">${escapeHTML(String(num))}</div>
         <div class="stat-note">${escapeHTML(String(note))}</div>
       </div>`).join('');
+
+    const evWrap = $('#overview-events');
+    if (evWrap) {
+      const evStats = (overview && overview.events) || [];
+      const totals = (overview && overview.eventTotals) || null;
+      if (!evStats.length) {
+        evWrap.innerHTML = emptyState('No published events yet', 'Published events will appear here with their own capacity, sales and revenue figures.');
+      } else {
+        evWrap.innerHTML = `<div class="event-stats-grid">${evStats.map((es) => `
+          <article class="event-stat-card">
+            <header class="event-stat-head"><h3>${escapeHTML(es.title)}</h3><span>${escapeHTML(store.formatDateLabel(es.date) || 'Date to be announced')}</span></header>
+            <div class="event-stat-main"><strong>${escapeHTML(es.sold)} / ${escapeHTML(es.capacity)}</strong><span>sold · ${escapeHTML(es.salesPerformancePct)}% of capacity</span></div>
+            <div class="event-stat-bar" aria-hidden="true"><span style="width:${Math.max(0, Math.min(100, Number(es.salesPerformancePct) || 0))}%"></span></div>
+            <dl class="event-stat-dl">
+              <div><dt>Remaining</dt><dd>${escapeHTML(es.remaining)}</dd></div>
+              <div><dt>Reserved</dt><dd>${escapeHTML(es.reserved)}</dd></div>
+              <div><dt>Revenue</dt><dd>${escapeHTML(store.formatTZS(es.revenueTZS))}</dd></div>
+              <div><dt>Successful payments</dt><dd>${escapeHTML(es.successfulPayments)}</dd></div>
+              <div><dt>Pending</dt><dd>${escapeHTML(es.pendingPayments)}</dd></div>
+              <div><dt>Failed / cancelled</dt><dd>${escapeHTML(es.failedPayments)}</dd></div>
+              <div><dt>Test tickets</dt><dd>${escapeHTML(es.testTicketsIssued)} <span class="kind-badge kind-badge--comp">TEST</span></dd></div>
+            </dl>
+          </article>`).join('')}</div>
+        ${totals ? `<p class="od-note" style="margin-top:1rem">All published events: <b>${escapeHTML(totals.sold)} sold</b> · ${escapeHTML(totals.remaining)} remaining · ${escapeHTML(totals.reserved)} reserved · revenue <b>${escapeHTML(store.formatTZS(totals.revenueTZS))}</b> (verified genuine only; test tickets excluded).</p>` : ''}`;
+      }
+    }
 
     const recentWrap = $('#overview-recent');
     if (!events.length) {
@@ -1529,6 +1556,14 @@
       return;
     }
     $('#ev-status').value = data.status;
+    if (savingEvent) return;
+    savingEvent = true;
+    const saveBtns = [$('#save-draft-btn'), $('#save-publish-btn')].filter(Boolean);
+    const saveOrigTexts = saveBtns.map((b) => b.textContent);
+    saveBtns.forEach((b) => { b.disabled = true; });
+    const pubBtn = $('#save-publish-btn');
+    if (pubBtn) pubBtn.textContent = data.status === 'published' ? 'Publishing…' : 'Saving…';
+    let saveSucceeded = false;
 
     try {
       const wasEditing = editingId;
@@ -1543,8 +1578,12 @@
       notify(wasEditing
         ? 'Event updated. Inventory, public listing and QR code refreshed.'
         : 'Event created. Its unique public URL and QR code are ready below.');
+      saveSucceeded = true;
     } catch (err) {
       notify(`Could not save event: ${err.message || 'Server error'}`, true);
+    } finally {
+      savingEvent = false;
+      saveBtns.forEach((b, i) => { b.disabled = false; if (!saveSucceeded) b.textContent = saveOrigTexts[i]; });
     }
   }
 
@@ -1678,11 +1717,19 @@
       });
     } else {
       $('#qr-publish')?.addEventListener('click', async () => {
+        const btn = $('#qr-publish');
+        if (!btn || btn.disabled) return;
+        const origText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Publishing…';
         try {
           await store.setStatus(e.id, 'published');
           await refresh();
           notify('Event published. Its public URL and QR code are now active.');
         } catch (err) { notify(err.message || 'Could not publish event.', true); }
+        finally {
+          if (btn.isConnected) { btn.disabled = false; btn.textContent = origText; }
+        }
       });
     }
 
@@ -1752,12 +1799,17 @@
         const ok = await confirmAction('Publish event?', `“${ev.title}” will appear on the public Events page with its unique URL and QR code.`);
         if (!ok) return;
       }
+      const origToggleText = toggleBtn.textContent;
+      toggleBtn.disabled = true;
+      toggleBtn.textContent = next === 'published' ? 'Publishing…' : 'Unpublishing…';
       try {
         await store.setStatus(ev.id, next);
         await refresh();
         notify(next === 'published' ? 'Event published and live on the public Events page.' : 'Event unpublished. It is now private.');
       } catch (err) {
         notify(err.message || 'Could not update event status.', true);
+      } finally {
+        if (toggleBtn.isConnected) { toggleBtn.disabled = false; toggleBtn.textContent = origToggleText; }
       }
       return;
     }

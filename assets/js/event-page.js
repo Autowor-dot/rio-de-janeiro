@@ -46,6 +46,16 @@
     return store.formatTZS(value);
   }
 
+  function hideRioLoader() {
+    const el = $('#rio-loader');
+    if (!el || el.dataset.done) return;
+    el.dataset.done = '1';
+    el.classList.add('is-hidden');
+    setTimeout(() => el.remove(), 650);
+  }
+  // Failsafe: never leave the branded loader stuck on screen.
+  setTimeout(hideRioLoader, 8000);
+
   /* ------------------------------------------------------------ validation */
   function cleanPhone(raw) {
     let s = String(raw || '').trim().replace(/[\s\-().]/g, '');
@@ -94,6 +104,7 @@
 
   /* ----------------------------------------------------------- not-found UI */
   function renderNotFound() {
+    hideRioLoader();
     document.title = 'Event Not Found | Rio de Janeiro Bukoba';
     main.innerHTML = `
       <section class="event-not-found">
@@ -108,6 +119,26 @@
           </div>
         </div>
       </section>`;
+  }
+
+  function renderLoadError() {
+    hideRioLoader();
+    document.title = 'Event Unavailable | Rio de Janeiro Bukoba';
+    main.innerHTML = `
+      <section class="event-not-found">
+        <div class="event-not-found-inner">
+          <img src="assets/images/logo.png" alt="Rio de Janeiro" width="452" height="463">
+          <p class="eyebrow">Connection Problem</p>
+          <h1>This night <em>could not load.</em></h1>
+          <p>We could not reach the ticketing server just now. Please check your connection and try again — availability is loaded fresh every time, never from a stale copy.</p>
+          <div class="event-not-found-actions">
+            <button type="button" class="btn btn-gold" id="retry-load-btn">Try Again</button>
+            <a class="btn btn-outline" href="events.html">View Events</a>
+            <a class="btn btn-outline" href="${waUrl('Hello Rio de Janeiro, I had trouble loading an event page.')}" target="_blank" rel="noopener noreferrer">WhatsApp Us</a>
+          </div>
+        </div>
+      </section>`;
+    $('#retry-load-btn')?.addEventListener('click', () => window.location.reload());
   }
 
   function totalTickets() {
@@ -561,6 +592,7 @@
     }
     startLiveRefresh();
     bindCopyLink();
+    hideRioLoader();
   }
 
   function renderResumeBanner() {
@@ -841,7 +873,7 @@
       if (!ev || ev.status !== 'published') { renderNotFound(); return; }
       renderEvent(ev);
     } catch (_) {
-      renderNotFound();
+      renderLoadError();
     }
   }
 
