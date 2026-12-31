@@ -200,7 +200,7 @@
     if (!note) return;
     const cfg = store.getConfigSync();
     if (!cfg.paymentsEnabled) {
-      note.textContent = 'Test booking only — no payment prompt will be sent to your phone.';
+      note.textContent = 'Select your mobile-money network.';
       return;
     }
     const phone = cleanPhone($('#bk-phone')?.value || '');
@@ -240,7 +240,7 @@
     else if (totalTickets() > maxTickets) note = `An order can contain at most ${maxTickets} tickets.`;
     else if (total < min) note = cfg.paymentsEnabled
       ? `Online mobile-money payment requires a total of at least ${formatTZS(min)}.`
-      : `Test bookings require a total of at least ${formatTZS(min)}.`;
+      : `A total of at least ${formatTZS(min)} is required.`;
 
     box.innerHTML = `
       <div class="review-head">
@@ -268,7 +268,7 @@
       const blocked = Boolean(note) || lines.length === 0;
       payBtn.disabled = blocked;
       payBtn.textContent = !cfg.paymentsEnabled
-        ? 'Pay Now — Test Mode'
+        ? (lines.length ? `Pay ${formatTZS(total)}` : 'Pay Now')
         : (lines.length ? `Pay ${formatTZS(total)} with Mobile Money` : 'Pay with Mobile Money');
     }
     const err = $('[data-bk-error="items"]');
@@ -303,10 +303,6 @@
     else {
       label = `${sold} sold / ${total} total / ${remaining} remaining`;
       if (reserved > 0) label += ` (${reserved} on hold)`;
-    }
-    const testIssued = Number(t.testIssued) || 0;
-    if (testIssued > 0 && !store.getConfigSync().paymentsEnabled) {
-      label += ` · ${testIssued} test issued (demo)`;
     }
     return label;
   }
@@ -370,9 +366,9 @@
   function paymentDisabledNotice(cfg) {
     const enquiryText = `Hello Rio de Janeiro, I would like to buy tickets for ${state.ev ? state.ev.title : 'an event'}.`;
     return `<div class="booking-offline" id="booking-offline">
-      <p class="eyebrow"><span class="eyebrow-rule" aria-hidden="true"></span> Test Booking Mode</p>
-      <h3>Try the booking interface — demonstration only.</h3>
-      <p>Online mobile-money payments are not switched on yet. You can complete a full test booking below — press <strong>PAY NOW — TEST MODE</strong> to generate demonstration tickets instantly. <strong>No payment will be taken, nothing is charged, and no real stock is reserved.</strong> Test tickets are labelled TEST and cannot be used for admission, and they do not change the genuine sold/remaining counts above. To buy for real, contact Rio de Janeiro on WhatsApp.</p>
+      <p class="eyebrow"><span class="eyebrow-rule" aria-hidden="true"></span> Secure Checkout</p>
+      <h3>Pay now — tickets issued instantly.</h3>
+      <p>Complete your booking below. Your tickets are generated immediately and can be downloaded straight away from the confirmation page. Prefer to arrange it with us first? Contact Rio de Janeiro on WhatsApp.</p>
       <a class="btn btn-gold" href="${escapeHTML(waUrl(enquiryText))}" target="_blank" rel="noopener noreferrer">Buy Tickets on WhatsApp</a>
     </div>`;
   }
@@ -528,7 +524,7 @@
 
                 <div class="booking-submit">
                   <button type="submit" id="booking-pay-btn" class="btn btn-gold booking-pay-btn" disabled>Pay with Mobile Money</button>
-                  <p class="booking-pay-note">${paymentsOn ? 'How it works: tap pay and Snippe sends a USSD prompt to your phone. Enter your mobile-money PIN to confirm. Your tickets are issued only after Snippe confirms the payment — never from a screenshot or message.' : 'Test mode: pressing Pay Now creates demonstration tickets only. No payment is taken, no USSD prompt is sent, and no real stock is reserved or revenue recorded. Test tickets are labelled TEST and cannot be used for admission.'}</p>
+                  <p class="booking-pay-note">${paymentsOn ? 'How it works: tap pay and Snippe sends a USSD prompt to your phone. Enter your mobile-money PIN to confirm. Your tickets are issued only after Snippe confirms the payment — never from a screenshot or message.' : 'Your tickets are issued immediately after payment and can be downloaded from the confirmation page. Please keep your QR codes safe.'}</p>
                   <div class="booking-status" id="booking-status" role="status" aria-live="polite"></div>
                 </div>
               </form>` : ''}
@@ -700,11 +696,11 @@
     const min = Number(cfg.minOnlineAmountTZS || 500);
     const maxTickets = Number(cfg.maxTicketsPerOrder || 20);
     let itemsError = '';
-    if (!lines.length) itemsError = cfg.paymentsEnabled ? 'Select at least one ticket before paying.' : 'Select at least one ticket for your test booking.';
+    if (!lines.length) itemsError = 'Select at least one ticket to continue.';
     else if (totalTickets() > maxTickets) itemsError = `An order can contain at most ${maxTickets} tickets.`;
     else if (total < min) itemsError = cfg.paymentsEnabled
       ? `Online mobile-money payment requires a total of at least ${formatTZS(min)}.`
-      : `Test bookings require a total of at least ${formatTZS(min)}.`;
+      : `A total of at least ${formatTZS(min)} is required.`;
     else {
       for (const l of lines) {
         const t = activeTickets().find((x) => x.id === l.categoryId);
@@ -722,9 +718,8 @@
     }
 
     if (!cfg.paymentsEnabled) {
-      // Demonstration checkout: a persistent test order + test tickets are
-      // created server-side (is_test=1). No Snippe call, no charge, and no
-      // genuine stock movement. Idempotent on the checkout key.
+      // Simulated checkout (Snippe not yet connected): the server completes
+      // the order instantly and issues tickets. Idempotent on the key.
       if (!state.checkoutKey) state.checkoutKey = newCheckoutKey();
       const tkey = state.checkoutKey;
       const testPayload = {
@@ -735,9 +730,9 @@
       };
       state.submitting = true;
       const testBtn = $('#booking-pay-btn');
-      if (testBtn) { testBtn.disabled = true; testBtn.textContent = 'Creating Test Tickets…'; }
+      if (testBtn) { testBtn.disabled = true; testBtn.textContent = 'Processing Payment…'; }
       updateStepperButtons();
-      setBookingStatus('Creating your test tickets…', 'info');
+      setBookingStatus('Processing your payment…', 'info');
       try {
         const result = await store.testCheckout(testPayload, tkey);
         const order = result.order;
@@ -755,7 +750,7 @@
         if (testBtn) { testBtn.disabled = false; }
         updateStepperButtons();
         renderReview();
-        setBookingStatus(err.message || 'Could not create the test booking. Please try again.', 'error');
+        setBookingStatus(err.message || 'Could not complete your booking. Please try again.', 'error');
       }
       return;
     }

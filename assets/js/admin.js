@@ -235,14 +235,14 @@
     if (badgeLabel) {
       badgeLabel.textContent = enabled
         ? (mode === 'live' ? 'Payments Live · Snippe' : 'Payments Sandbox · Snippe')
-        : 'Online Payments Not Configured';
+        : 'Payments Simulated (Pre-Snippe)';
     }
     if (footNote) {
       footNote.textContent = enabled
         ? (mode === 'live'
           ? 'Shared server database. Live Snippe payments are switched on.'
           : 'Shared server database. Snippe sandbox mode — no real money is collected.')
-        : 'Shared server database. Online payments are not configured yet; complimentary tickets and check-in still work.';
+        : 'Shared server database. Simulated payments are on until Snippe is connected; complimentary tickets and check-in work normally.';
     }
 
     let notice;
@@ -251,7 +251,7 @@
     } else if (enabled && !webhookOk) {
       notice = `<div class="admin-notice"><strong>Online payments are enabled (${escapeHTML(mode)} mode), but the webhook signing secret is not configured.</strong> Payments can only be confirmed by server-side status checks; set <code>SNIPPE_WEBHOOK_SECRET</code> and register the webhook to receive instant confirmations.</div>`;
     } else {
-      notice = `<div class="admin-notice"><strong>Online payments are NOT configured on this server — TEST MODE is active.</strong> Customers can complete a clearly labelled test booking (simulated payment, TZS 0 charged, no genuine stock or revenue movement) and generate demonstration QR tickets for verification practice. Payment-required manual orders are refused; complimentary manual orders, orders, inventory and check-in work normally.</div>`;
+      notice = `<div class="admin-notice"><strong>Payments are simulated on this server until Snippe is connected.</strong> Purchases complete instantly and update sold, remaining and simulated revenue. Verified Revenue only counts Snippe-verified payments. Payment-required manual orders are refused; complimentary manual orders, orders, inventory and check-in work normally.</div>`;
     }
     const wrap = $('#overview-system');
     if (wrap) wrap.innerHTML = notice;
@@ -283,10 +283,10 @@
       ['Tickets Reserved', s.ticketsReserved, 'Held by pending payment requests'],
       ['Tickets Remaining', s.ticketsRemaining, 'Available for sale now'],
       ['Checked In', s.ticketsCheckedIn, `of ${s.ticketsIssued} issued tickets`],
-      ['Test Orders', s.testOrders || 0, 'TEST MODE · excluded from verified revenue'],
-      ['Test Revenue (simulated)', store.formatTZS(s.testRevenueTZS || 0), 'TEST ONLY · TZS 0 actually charged'],
-      ['Test Tickets Issued', s.testTicketsIssued || 0, 'Demonstration tickets generated'],
-      ['Test Tickets Checked In', s.testTicketsCheckedIn || 0, 'Test-mode scans only · separate from real check-ins'],
+      ['Simulated Orders', s.testOrders || 0, 'Pre-Snippe · excluded from verified revenue'],
+      ['Simulated Revenue', store.formatTZS(s.testRevenueTZS || 0), 'Pre-Snippe simulation · not Snippe-verified'],
+      ['Simulated Tickets', s.testTicketsIssued || 0, 'Simulated tickets generated'],
+      ['Simulated Tickets Checked In', s.testTicketsCheckedIn || 0, 'Simulated scans only · separate from real check-ins'],
     ].map(([label, num, note]) => `
       <div class="stat-tile">
         <div class="stat-label">${label}</div>
@@ -313,10 +313,11 @@
               <div><dt>Successful payments</dt><dd>${escapeHTML(es.successfulPayments)}</dd></div>
               <div><dt>Pending</dt><dd>${escapeHTML(es.pendingPayments)}</dd></div>
               <div><dt>Failed / cancelled</dt><dd>${escapeHTML(es.failedPayments)}</dd></div>
-              <div><dt>Test tickets</dt><dd>${escapeHTML(es.testTicketsIssued)} <span class="kind-badge kind-badge--comp">TEST</span></dd></div>
+              <div><dt>Simulated tickets</dt><dd>${escapeHTML(es.testTicketsIssued)} <span class="kind-badge kind-badge--comp">SIMULATED</span></dd></div>
+              <div><dt>Simulated revenue</dt><dd>${escapeHTML(store.formatTZS(es.simulatedRevenueTZS || 0))}</dd></div>
             </dl>
           </article>`).join('')}</div>
-        ${totals ? `<p class="od-note" style="margin-top:1rem">All published events: <b>${escapeHTML(totals.sold)} sold</b> · ${escapeHTML(totals.remaining)} remaining · ${escapeHTML(totals.reserved)} reserved · revenue <b>${escapeHTML(store.formatTZS(totals.revenueTZS))}</b> (verified genuine only; test tickets excluded).</p>` : ''}`;
+        ${totals ? `<p class="od-note" style="margin-top:1rem">All published events: <b>${escapeHTML(totals.sold)} sold</b> · ${escapeHTML(totals.remaining)} remaining · ${escapeHTML(totals.reserved)} reserved · revenue <b>${escapeHTML(store.formatTZS(totals.revenueTZS))}</b> · simulated revenue <b>${escapeHTML(store.formatTZS(totals.simulatedRevenueTZS || 0))}</b> (pre-Snippe; excluded from verified revenue).</p>` : ''}`;
       }
     }
 
@@ -696,7 +697,7 @@
       <thead><tr><th>Order</th><th>Event</th><th>Customer</th><th>Categories &amp; Qty</th><th>Total</th><th>Payment</th><th>Status</th><th>Order Date</th><th>Actions</th></tr></thead>
       <tbody>${ordersList.map((o) => {
         const kindBadge = o.isTest
-          ? '<span class="kind-badge kind-badge--comp">TEST</span>'
+          ? '<span class="kind-badge kind-badge--comp">Simulated</span>'
           : (o.kind === 'complimentary'
             ? '<span class="kind-badge kind-badge--comp">Complimentary</span>'
             : '<span class="kind-badge">Paid</span>');
@@ -797,7 +798,7 @@
           <div class="od-badges">
             ${orderStatusInfo(o.status)}
             ${isComp ? '<span class="kind-badge kind-badge--comp">Complimentary</span>' : '<span class="kind-badge">Paid order</span>'}
-            ${o.isTest ? '<span class="kind-badge kind-badge--comp">TEST MODE — DEMONSTRATION ONLY</span>' : ''}
+            ${o.isTest ? '<span class="kind-badge kind-badge--comp">SIMULATED (PRE-SNIPPE)</span>' : ''}
             <span class="kind-badge ${o.source === 'admin' ? 'kind-badge--admin' : ''}">${o.source === 'admin' ? 'Created by admin' : 'Online checkout'}</span>
           </div>
         </div>
@@ -848,14 +849,14 @@
           <strong>${escapeHTML(store.formatTZS(o.totalTZS))}</strong>
         </div>
         ${isComp ? `<p class="od-note">Complimentary order — ticket value ${escapeHTML(store.formatTZS(o.valueTZS))} is recorded for reference only and is <b>not</b> included in verified revenue.</p>` : ''}
-        ${o.isTest ? `<p class="od-note"><b>TEST MODE order — simulated payment, TZS 0 charged.</b> Excluded from verified revenue and genuine inventory; its tickets are demonstration only and are checked in separately from real tickets.</p>` : ''}
+        ${o.isTest ? `<p class="od-note"><b>Simulated order (pre-Snippe).</b> Counted in sold/remaining for presentation; excluded from verified revenue. Its tickets are checked in separately from genuine tickets.</p>` : ''}
       </section>
 
       <section class="od-block">
         <h4>Payment</h4>
         ${pay ? `<dl class="od-dl od-dl--cols">
-          <div><dt>Provider</dt><dd>${o.isTest ? `${escapeHTML(pay.providerLabel || 'Test Mode')} · Simulated test payment (TZS 0 charged)` : `${escapeHTML(pay.providerLabel || 'Snippe')} · mobile money`}</dd></div>
-          ${o.isTest ? '<div><dt>Order type</dt><dd><b>TEST MODE — demonstration only</b></dd></div>' : ''}
+          <div><dt>Provider</dt><dd>${o.isTest ? `${escapeHTML(pay.providerLabel || 'Simulated Payment')} · ${escapeHTML(pay.methodLabel || 'Simulated payment')}` : `${escapeHTML(pay.providerLabel || 'Snippe')} · mobile money`}</dd></div>
+          ${o.isTest ? '<div><dt>Order type</dt><dd><b>SIMULATED (PRE-SNIPPE)</b></dd></div>' : ''}
           <div><dt>Payment status</dt><dd>${orderStatusInfo(pay.status)}</dd></div>
           <div><dt>Payment reference</dt><dd><code class="inv-ref">${escapeHTML(pay.reference)}</code></dd></div>
           <div><dt>Amount</dt><dd>${escapeHTML(store.formatTZS(pay.amountTZS))} ${escapeHTML(pay.currency || 'TZS')}</dd></div>
@@ -877,7 +878,7 @@
             <div class="od-ticket-qr"><canvas data-order-qr="${escapeHTML(t.verifyUrl)}" role="img" aria-label="QR code for ticket ${escapeHTML(t.id)}"></canvas></div>
             <div class="od-ticket-info">
               <strong>${escapeHTML(t.id)}</strong>
-              <span>${escapeHTML(t.categoryName)} ${t.complimentary ? '<em class="kind-badge kind-badge--comp">Complimentary</em>' : ''}${t.isTest ? '<em class="kind-badge kind-badge--comp">TEST</em>' : ''}</span>
+              <span>${escapeHTML(t.categoryName)} ${t.complimentary ? '<em class="kind-badge kind-badge--comp">Complimentary</em>' : ''}${t.isTest ? '<em class="kind-badge kind-badge--comp">SIMULATED</em>' : ''}</span>
               <span>${escapeHTML(t.customerName)}</span>
               <span class="od-ticket-status">${t.status === 'valid' ? '<b class="sys-ok">Valid</b>' : t.status === 'used' ? `Used${t.usedAt ? ` · ${escapeHTML(store.formatDateTime(t.usedAt))}` : ''}${t.usedBy ? ` · by ${escapeHTML(t.usedBy)}` : ''}` : `<b class="sys-off">${escapeHTML(String(t.status).toUpperCase())}</b>`}</span>
               <span class="od-ticket-actions">

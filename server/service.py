@@ -947,11 +947,11 @@ class Service:
             return None
         is_test = self._row_is_test(row)
         return {
-            "provider": "Test Mode" if is_test else "Snippe",
-            "providerId": "test" if is_test else "snippe",
-            "providerLabel": "Test Mode (simulated)" if is_test else "Snippe",
-            "method": "test_mode" if is_test else "mobile_money",
-            "methodLabel": "Simulated test payment — no money charged" if is_test else "Mobile money (USSD prompt)",
+            "provider": "Simulated" if is_test else "Snippe",
+            "providerId": "simulated" if is_test else "snippe",
+            "providerLabel": "Simulated Payment" if is_test else "Snippe",
+            "method": "simulated" if is_test else "mobile_money",
+            "methodLabel": "Simulated payment — Snippe not yet connected" if is_test else "Mobile money (USSD prompt)",
             "isTest": is_test,
             "reference": row["reference"],
             "status": row["status"],
@@ -1128,6 +1128,13 @@ class Service:
                     "SELECT event_id, COUNT(*) AS n FROM tickets WHERE COALESCE(is_test,0) = 1 GROUP BY event_id"
                 ).fetchall()
             }
+            sims = {
+                r["event_id"]: r
+                for r in conn.execute(
+                    "SELECT event_id, COUNT(*) AS n, COALESCE(SUM(total_tzs),0) AS revenue_tzs "
+                    "FROM orders WHERE COALESCE(is_test,0) = 1 AND status = 'completed' GROUP BY event_id"
+                ).fetchall()
+            }
         out = []
         for ev in events:
             c = cats.get(ev["id"])
@@ -1148,6 +1155,8 @@ class Service:
                 "pendingPayments": int(o["pending_payments"]) if o else 0,
                 "failedPayments": int(o["failed_payments"]) if o else 0,
                 "testTicketsIssued": tests.get(ev["id"], 0),
+                "simulatedPayments": int(sims[ev["id"]]["n"]) if ev["id"] in sims else 0,
+                "simulatedRevenueTZS": int(sims[ev["id"]]["revenue_tzs"]) if ev["id"] in sims else 0,
                 "salesPerformancePct": round(sold / capacity * 100, 1) if capacity > 0 else 0.0,
             })
         return out
@@ -1165,6 +1174,8 @@ class Service:
             "pendingPayments": sum(e["pendingPayments"] for e in events),
             "failedPayments": sum(e["failedPayments"] for e in events),
             "testTicketsIssued": sum(e["testTicketsIssued"] for e in events),
+            "simulatedPayments": sum(e["simulatedPayments"] for e in events),
+            "simulatedRevenueTZS": sum(e["simulatedRevenueTZS"] for e in events),
         }
         return {
             "stats": stats,
@@ -1398,15 +1409,20 @@ class Service:
             return self._load_order_public(conn, new_ref, base_url), False
 
     def test_checkout(self, payload: Mapping[str, Any], checkout_key: str = "", base_url: str = "") -> tuple[dict, bool]:
-        """Demonstration checkout, available only while real payments are off.
+        """Simulated checkout, available only while real payments are off.
 
-        Creates one persistent test order (``is_test=1``) with a simulated
-        completed test payment and individually generated test tickets in a
-        single transaction. No Snippe call is made, no money is charged,
-        genuine inventory counters (sold/reserved) are NOT touched, and idempotent
-        replay on the checkout key never duplicates tickets. Test tokens carry
-        a ``test_`` prefix so they can never be confused with real admission
-        tokens. Returns ``(order_dict, replayed)`` (customer view).
+        Creates one persistent simulated order (``is_test=1`` — the internal
+        financial distinction from Snippe-verified sales) with a simulated
+        completed payment and individually generated tickets in a single
+        transaction. Simulated sales DO increment the sold counters (so
+        availability/revenue presentation updates immediately) but are
+        excluded from verified-revenue reporting everywhere via ``is_test``.
+        No Snippe call is made and no money is charged. Idempotent replay on
+        the checkout key never duplicates tickets or counts. Ticket tokens
+        use the genuine format; the ``is_test`` flag (not the token) is what
+        keeps staff verification and reporting honest. When Snippe is later
+        configured this endpoint refuses and the real checkout takes over.
+        Returns ``(order_dict, replayed)`` (customer view).
         """
         if not isinstance(payload, Mapping):
             raise ApiError(400, "Invalid request body.", "validation_error")
@@ -1414,7 +1430,7 @@ class Service:
         if not re.fullmatch(r"[A-Za-z0-9_-]{8,80}", key):
             raise ApiError(400, "Missing or invalid checkout key. Please reload the page and try again.", "validation_error")
         if self.cfg.payments_enabled:
-            raise ApiError(409, "Test booking is disabled while real payments are configured.", "test_mode_disabled")
+            raise ApiError(409, "Simulated booking is disabled while real payments are configured.", "test_mode_disabled")
 
         event_id = str(payload.get("eventId") or "").strip()
         event = self.get_public_event(event_id)
@@ -1469,9 +1485,9 @@ class Service:
                             lines.append({"cat": cat, "qty": item["qty"], "unit": int(cat["price_tzs"])})
                             total += int(cat["price_tzs"]) * item["qty"]
                         if total < MIN_ONLINE_AMOUNT_TZS:
-                            raise ApiError(400, f"Test booking requires a total of at least TZS {MIN_ONLINE_AMOUNT_TZS:,}.", "validation_error")
+                            raise ApiError(400, f"A total of at least TZS {MIN_ONLINE_AMOUNT_TZS:,} is required.", "validation_error")
                         new_ref = self._unique_order_ref(conn)
-                        test_ref = "TEST-" + new_ref
+                        test_ref = "SIM-" + new_ref
                         cur = conn.execute(
                             """INSERT INTO orders (ref, event_id, kind, source, status, customer_name, customer_phone, customer_email,
                                total_tzs, value_tzs, currency, access_token, checkout_key, payment_reference, payment_phone, network_hint,
@@ -1490,12 +1506,24 @@ class Service:
                                    VALUES (?, ?, ?, ?, ?, ?)""",
                                 (new_ref, cat["id"], cat["name"], line["unit"], line["qty"], line["unit"] * line["qty"]),
                             )
+                        # Simulated sales count toward availability exactly like
+                        # genuine ones (same conditional, lock-guarded update);
+                        # the is_test flag keeps them out of verified revenue.
+                        for line in lines:
+                            cat = line["cat"]
+                            cur = conn.execute(
+                                """UPDATE ticket_categories SET sold = sold + ?, updated_at = ?
+                                   WHERE id = ? AND active = 1 AND (total_qty - sold - reserved) >= ?""",
+                                (line["qty"], now, cat["id"], line["qty"]),
+                            )
+                            if cur.rowcount != 1:
+                                raise ApiError(409, f"“{cat['name']}” no longer has enough tickets. Please reload the page and try again.", "insufficient_stock")
                         conn.execute(
                             """INSERT INTO payments (reference, order_ref, provider, method, amount_tzs, currency, status, phone, network_hint,
                                livemode, is_test, channel_provider, idempotency_key, request_hash, expires_at, last_checked_at, created_at, updated_at, completed_at, raw_json)
-                               VALUES (?, ?, 'test', 'test_mode', ?, 'TZS', 'completed', ?, ?, 0, 1, NULL, ?, '', NULL, NULL, ?, ?, ?, ?)""",
+                               VALUES (?, ?, 'simulated', 'simulated', ?, 'TZS', 'completed', ?, ?, 0, 1, NULL, ?, '', NULL, NULL, ?, ?, ?, ?)""",
                             (test_ref, new_ref, total, customer["phone"], network,
-                             ("test-" + new_ref)[:30], now, now, now, '{"test_mode": true, "charged": false}'),
+                             ("sim-" + new_ref)[:30], now, now, now, '{"simulated": true, "charged": false, "provider_connected": false}'),
                         )
                         seq = 0
                         for line in lines:
@@ -1506,7 +1534,7 @@ class Service:
                                     """INSERT INTO tickets (id, token, order_ref, event_id, category_id, category_name, seq, customer_name, event_title,
                                        event_date, event_start_time, event_venue, price_tzs, complimentary, is_test, status, issued_at)
                                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, 'valid', ?)""",
-                                    (f"{new_ref}-{seq:02d}", "test_" + new_token(24), new_ref, event_id, cat["id"], cat["name"], seq,
+                                    (f"{new_ref}-{seq:02d}", new_token(24), new_ref, event_id, cat["id"], cat["name"], seq,
                                      customer["fullName"], ev["title"], ev["date"], ev["start_time"], ev["venue"], line["unit"], now),
                                 )
         except _ReplayRace as race:

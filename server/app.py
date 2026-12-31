@@ -100,6 +100,8 @@ class RioServer(ThreadingHTTPServer):
         self.cfg = cfg
         self.service = service
         self.throttle = LoginThrottle()
+        self._test_checkout_lock = threading.Lock()
+        self._test_checkout_hist: dict[str, list[float]] = {}
         self._rio_last_cleanup = 0.0
         self._cleanup_stop = threading.Event()
         self._cleanup_thread: threading.Thread | None = None
@@ -327,6 +329,39 @@ class RioHandler(BaseHTTPRequestHandler):
         except Exception:
             pass
 
+    # -- simulated-checkout abuse throttle (test-checkout route only) -------
+    _TEST_CHECKOUT_LIMIT = 10
+    _TEST_CHECKOUT_WINDOW = 600.0
+
+    def _test_checkout_state(self):
+        lock = getattr(self.server, "_test_checkout_lock", None)
+        hist = getattr(self.server, "_test_checkout_hist", None)
+        if lock is None or hist is None:
+            lock = threading.Lock()
+            hist = {}
+            try:
+                self.server._test_checkout_lock = lock
+                self.server._test_checkout_hist = hist
+            except Exception:
+                pass
+        return lock, hist
+
+    def _test_checkout_rate_limited(self, ip: str) -> bool:
+        lock, hist = self._test_checkout_state()
+        now = time.monotonic()
+        with lock:
+            recent = [t for t in hist.get(ip, []) if now - t < self._TEST_CHECKOUT_WINDOW]
+            if recent:
+                hist[ip] = recent
+            else:
+                hist.pop(ip, None)
+            return len(recent) >= self._TEST_CHECKOUT_LIMIT
+
+    def _test_checkout_record(self, ip: str) -> None:
+        lock, hist = self._test_checkout_state()
+        with lock:
+            hist.setdefault(ip, []).append(time.monotonic())
+
     # -- API routing -------------------------------------------------------
     def _handle_api(self, method: str, path: str, query: dict) -> None:
         svc = self.svc
@@ -357,12 +392,20 @@ class RioHandler(BaseHTTPRequestHandler):
             self._json(200 if replayed else 201, {"order": order, "replayed": replayed})
             return
         if path == "/api/test-checkout" and method == "POST":
-            # Demonstration checkout: only available while real payments are
-            # off; creates a flagged test order + test tickets, charges nothing.
+            # Simulated checkout: only available while real payments are
+            # off; creates a flagged simulated order + tickets, charges nothing.
+            # Lightweight per-connection throttle on NEW orders only, so
+            # idempotent retries (replays) are never blocked by their own
+            # earlier attempt. The real Snippe checkout is unaffected.
             self._check_origin()
+            ip = self._client_ip()
+            if self._test_checkout_rate_limited(ip):
+                raise ApiError(429, "Too many booking attempts from this connection. Please wait a few minutes and try again.", "rate_limited")
             payload = self._read_json()
             key = self.headers.get("X-Idempotency-Key") or payload.get("checkoutKey") or ""
             order, replayed = svc.test_checkout(payload, key, base)
+            if not replayed:
+                self._test_checkout_record(ip)
             self._json(200 if replayed else 201, {"order": order, "replayed": replayed})
             return
         m = re.fullmatch(r"/api/orders/([^/]+)", path)

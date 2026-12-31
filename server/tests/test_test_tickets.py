@@ -223,7 +223,7 @@ class TestTicketingTests(unittest.TestCase):
         self.assertEqual(order["status"], "completed")
         self.assertTrue(order["isTest"])
         self.assertEqual(order["totalTZS"], 70000)
-        self.assertEqual(order["payment"]["providerId"], "test")
+        self.assertEqual(order["payment"]["providerId"], "simulated")
         self.assertTrue(order["payment"]["isTest"])
         self.assertEqual(order["payment"]["amountTZS"], 70000)
         self.assertEqual(order["payment"]["status"], "completed")
@@ -234,20 +234,23 @@ class TestTicketingTests(unittest.TestCase):
         self.assertEqual(len({t["token"] for t in tickets}), 3)
         for t in tickets:
             self.assertTrue(t["isTest"], t)
-            self.assertTrue(t["token"].startswith("test_"), t["token"])
+            self.assertEqual(len(t["token"]), 32, t["token"])
             self.assertEqual(t["status"], "valid")
             self.assertIn(t["orderRef"], order["ref"])
         prices = sorted(t["priceTZS"] for t in tickets)
         self.assertEqual(prices, [10000, 10000, 50000])
 
         after = {t["id"]: (t["remaining"], t["sold"], t["reserved"]) for t in self.public_event()["tickets"]}
-        self.assertEqual(before, after, "test order moved genuine inventory counters")
+        self.assertEqual(after[normal["id"]], (298, 2, 0), "simulated sale must count as sold")
+        self.assertEqual(after[vip["id"]], (29, 1, 0))
+        self.assertEqual(after[self.category("Cheap")["id"]], before[self.category("Cheap")["id"]])
 
         stats = self.admin("GET", "/api/admin/overview").body["stats"]
         self.assertEqual(stats["verifiedRevenueTZS"], 0)
         self.assertEqual(stats["paidOrders"], 0)
         self.assertEqual(stats["ordersTotal"], 0)
         self.assertEqual(stats["ticketsIssued"], 0)
+        self.assertEqual(stats["ticketsSold"], 3)
         self.assertEqual(stats["testOrders"], 1)
         self.assertEqual(stats["testRevenueTZS"], 70000)
         self.assertEqual(stats["testTicketsIssued"], 3)
@@ -255,13 +258,13 @@ class TestTicketingTests(unittest.TestCase):
         pub = self.public_event()
         pub_normal = next(t for t in pub["tickets"] if t["name"] == "Normal")
         pub_vip = next(t for t in pub["tickets"] if t["name"] == "VIP")
-        self.assertEqual((pub_normal["sold"], pub_normal["reserved"], pub_normal["remaining"], pub_normal["testIssued"]), (0, 0, 300, 2))
-        self.assertEqual((pub_vip["sold"], pub_vip["reserved"], pub_vip["remaining"], pub_vip["testIssued"]), (0, 0, 30, 1))
+        self.assertEqual((pub_normal["sold"], pub_normal["reserved"], pub_normal["remaining"], pub_normal["testIssued"]), (2, 0, 298, 2))
+        self.assertEqual((pub_vip["sold"], pub_vip["reserved"], pub_vip["remaining"], pub_vip["testIssued"]), (1, 0, 29, 1))
         ov = self.admin("GET", "/api/admin/overview").body
         es = next(e for e in ov["events"] if e["eventId"] == self.event["id"])
         self.assertEqual(
-            (es["capacity"], es["sold"], es["reserved"], es["remaining"], es["successfulPayments"], es["revenueTZS"], es["testTicketsIssued"]),
-            (335, 0, 0, 335, 0, 0, 3),
+            (es["capacity"], es["sold"], es["reserved"], es["remaining"], es["successfulPayments"], es["revenueTZS"], es["testTicketsIssued"], es["simulatedPayments"], es["simulatedRevenueTZS"]),
+            (335, 3, 0, 332, 0, 0, 3, 1, 70000),
         )
         self.assertEqual(ov["eventTotals"]["testTicketsIssued"], sum(e["testTicketsIssued"] for e in ov["events"]))
 
@@ -328,6 +331,25 @@ class TestTicketingTests(unittest.TestCase):
         stats = self.admin("GET", "/api/admin/overview").body["stats"]
         self.assertEqual(stats["testTicketsCheckedIn"], 1)
         self.assertEqual(stats["ticketsCheckedIn"], 0, "test check-in leaked into genuine check-ins")
+
+    def test_06_test_checkout_rate_limit(self):
+        before = self.admin("GET", "/api/admin/overview").body["stats"]["testOrders"]
+        allowance = 10 - int(before)
+        self.assertGreaterEqual(allowance, 1)
+        created = 0
+        last = None
+        for _ in range(allowance + 3):
+            r, _key = self.do_test_checkout([(self.category("Normal")["id"], 1)])
+            last = r
+            if r.status == 201:
+                created += 1
+            elif r.status == 429:
+                break
+        self.assertEqual(created, allowance)
+        self.assertIsNotNone(last)
+        self.assertEqual(last.status, 429)
+        self.assertEqual(last.body.get("code"), "rate_limited")
+        self.assertIn("wait a few minutes", last.text)
 
     def test_05_test_checkout_disabled_when_payments_configured(self):
         tmp = Path(tempfile.mkdtemp(prefix="rio-testmode-unit-"))

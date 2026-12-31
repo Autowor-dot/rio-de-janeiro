@@ -29,7 +29,6 @@
 
   const PENDING_KEY = 'rio_pending_order';
   const WARNING_TEXT = 'IMPORTANT: Download and save your tickets before leaving this page. Keep your QR codes safe and present them at the event entrance.';
-  const TEST_WARNING_TEXT = 'IMPORTANT: DOWNLOAD AND SAVE YOUR TICKETS NOW. These are TEST tickets for demonstration only — no payment was taken and they cannot be used for admission. Keep your QR codes safe and present them at the test verification page.';
   // Unsuccessful states that a late verified payment.completed may still overturn.
   const LATE_WATCHABLE = ['failed', 'cancelled', 'expired'];
   const LATE_WATCH_MS = 30 * 60 * 1000;
@@ -157,11 +156,10 @@
   function buildTicketsFileHTML(o) {
     const tickets = o.tickets || [];
     const isComp = o.kind === 'complimentary';
-    const isTest = !!o.isTest;
     const cards = tickets.map((t) => {
       const url = verifyUrlFor(t);
       const svg = qrLib.toSVG(url, { px: 240, label: `Ticket QR code ${t.id}` });
-      const statusText = t.status === 'valid' ? (t.isTest ? 'TEST TICKET · VALID TEST ONLY' : (t.complimentary ? 'COMPLIMENTARY · VALID' : 'VALID')) : String(t.status || '').toUpperCase();
+      const statusText = t.status === 'valid' ? (t.complimentary ? 'COMPLIMENTARY · VALID' : 'VALID') : String(t.status || '').toUpperCase();
       return `
       <article class="ticket">
         <div class="ticket-main">
@@ -171,7 +169,6 @@
           </div>
           <div class="ticket-cat">${esc(t.categoryName)}</div>
           ${t.complimentary ? '<div class="ticket-comp">COMPLIMENTARY TICKET</div>' : ''}
-          ${t.isTest ? '<div class="ticket-comp">TEST TICKET — DEMONSTRATION ONLY</div>' : ''}
           <h1>${esc(t.eventTitle)}</h1>
           <dl>
             <div><dt>Ticket Holder</dt><dd>${esc(t.customerName)}</dd></div>
@@ -232,9 +229,9 @@
     <h1>Rio de Janeiro — Event Tickets</h1>
     <p>Order ${esc(o.ref)} · ${esc(fullName(o))} · ${esc(o.eventTitle)}</p>
     <p>${esc(eventWhen(o))} · ${esc(o.eventVenue || 'Hamugembe, Bukoba, Kagera, Tanzania')}</p>
-    <p>${tickets.length} ${ticketsWord(tickets.length)} · ${isComp ? 'Complimentary tickets (not a paid purchase)' : (isTest ? `TEST tickets (demonstration only) · TZS 0 charged · Value shown ${fmtTZS(o.totalTZS)}` : `Paid ${fmtTZS(o.totalTZS)} · Payment ${esc((o.payment && o.payment.status) || o.status)}`)}</p>
+    <p>${tickets.length} ${ticketsWord(tickets.length)} · ${isComp ? 'Complimentary tickets (not a paid purchase)' : `Paid ${fmtTZS(o.totalTZS)} · Payment ${esc((o.payment && o.payment.status) || o.status)}`}</p>
   </div>
-  <p class="notice">${esc(isTest ? TEST_WARNING_TEXT : WARNING_TEXT)}</p>
+  <p class="notice">${esc(WARNING_TEXT)}</p>
   ${cards}
   <p class="sheet-foot">Each ticket has its own unique QR code and can be checked in only once. Staff verify every QR code against the Rio de Janeiro ticketing system at the entrance; if a QR code cannot be scanned, staff can enter the ticket code printed under it. If you have any questions contact Rio de Janeiro on WhatsApp ${esc(contact.phoneDisplay || '+255 714 948 693')}.</p>
 </div>
@@ -245,14 +242,13 @@
   function downloadAllTickets() {
     if (!order || order.status !== 'completed') return;
     const html = buildTicketsFileHTML(order);
-    downloadBlob(`${order.isTest ? 'rio-de-janeiro-TEST-tickets' : 'rio-de-janeiro-tickets'}-${safeFilePart(order.ref)}.html`, 'text/html;charset=utf-8', html);
+    downloadBlob(`rio-de-janeiro-tickets-${safeFilePart(order.ref)}.html`, 'text/html;charset=utf-8', html);
   }
 
   /* -------------------------------------------------------------- COMPLETED */
   function ticketCardHTML(t) {
     const statusLabel = t.status === 'valid' ? 'Valid' : (t.status === 'used' ? 'Already used' : 'Cancelled');
     const comp = t.complimentary;
-    const isTest = !!t.isTest;
     return `
     <article class="ticket-card${comp ? ' is-complimentary' : ''}" data-ticket-id="${esc(t.id)}">
       <div class="ticket-card-qr">
@@ -263,7 +259,6 @@
         <div class="ticket-badges">
           <span class="ticket-cat-badge">${esc(t.categoryName)}</span>
           ${comp ? '<span class="ticket-comp-badge">Complimentary</span>' : ''}
-          ${isTest ? '<span class="ticket-comp-badge">TEST TICKET</span>' : ''}
           <span class="ticket-status-badge is-${esc(t.status)}">${esc(statusLabel)}</span>
         </div>
         <h3 class="ticket-event">${esc(t.eventTitle)}</h3>
@@ -276,7 +271,7 @@
           <div><dt>Status</dt><dd>${esc(statusLabel)}</dd></div>
           ${t.token ? `<div><dt>Ticket Code (manual entry)</dt><dd class="ticket-token">${esc(t.token)}</dd></div>` : ''}
         </dl>
-        <p class="ticket-scan-note">${isTest ? 'TEST TICKET — demonstration only, not valid for admission. Scan it at the test verification page; each test ticket can be checked in once.' : 'Present this QR code at the entrance. It is scanned once — each ticket admits one person.'}</p>
+        <p class="ticket-scan-note">Present this QR code at the entrance. It is scanned once — each ticket admits one person.</p>
       </div>
     </article>`;
   }
@@ -285,25 +280,20 @@
     hideRioLoader();
     const tickets = o.tickets || [];
     const isComp = o.kind === 'complimentary';
-    const isTest = !!o.isTest;
     const paidTotal = Number(o.totalTZS || 0);
 
     setHero(
-      isTest ? 'Test Tickets — Demonstration Only' : (isComp ? 'Complimentary Tickets' : 'Payment Confirmed'),
-      isTest ? 'Your <em>test tickets</em> are ready.' : 'Your tickets <em>are ready.</em>',
-      isTest
-        ? 'Simulated test payment completed — no money was charged. Download and save your test tickets now. They are for demonstration only and cannot be used for admission.'
-        : (isComp
-          ? 'These tickets were issued by Rio de Janeiro staff as complimentary. Download and save them now.'
-          : 'Your mobile-money payment was verified by Snippe. Download and save your tickets now.')
+      isComp ? 'Complimentary Tickets' : 'Payment Confirmed',
+      'Your tickets <em>are ready.</em>',
+      isComp
+        ? 'These tickets were issued by Rio de Janeiro staff as complimentary. Download and save them now.'
+        : 'Your payment was confirmed. Download and save your tickets now.'
     );
-    document.title = isTest ? 'TEST Tickets (Demonstration Only) | Rio de Janeiro' : (isComp ? 'Complimentary Tickets Confirmed | Rio de Janeiro' : 'Payment Confirmed — Your Tickets | Rio de Janeiro');
+    document.title = isComp ? 'Complimentary Tickets Confirmed | Rio de Janeiro' : 'Payment Confirmed — Your Tickets | Rio de Janeiro';
 
-    const shareText = isTest
-      ? `TEST TICKETS (demonstration only, no payment made) for ${o.eventTitle} (${eventWhen(o)}) — test order ${o.ref}.`
-      : (isComp
-        ? `My tickets for ${o.eventTitle} (${eventWhen(o)}) — order ${o.ref}.`
-        : `I have my tickets for ${o.eventTitle} (${eventWhen(o)}) — order ${o.ref}.`);
+    const shareText = isComp
+      ? `My tickets for ${o.eventTitle} (${eventWhen(o)}) — order ${o.ref}.`
+      : `I have my tickets for ${o.eventTitle} (${eventWhen(o)}) — order ${o.ref}.`;
 
     root.innerHTML = `
       <div class="confirm-stack">
@@ -312,8 +302,8 @@
             <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.6"/><path d="m7.5 12.5 3 3 6-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </span>
           <div>
-            <strong>${isTest ? 'Test payment simulated — no charge' : (isComp ? 'Complimentary tickets issued' : 'Payment confirmed')}</strong>
-            <span>${isTest ? 'TZS 0 charged. Demonstration tickets issued for testing only.' : (isComp ? 'No payment is required for this order.' : `${fmtTZS(paidTotal)} received and verified via Snippe.`)} Order reference <b>${esc(o.ref)}</b>.</span>
+            <strong>${isComp ? 'Complimentary tickets issued' : 'Payment confirmed'}</strong>
+            <span>${isComp ? 'No payment is required for this order.' : `${fmtTZS(paidTotal)} payment confirmed.`} Order reference <b>${esc(o.ref)}</b>.</span>
           </div>
         </div>
 
@@ -324,7 +314,7 @@
             <div><span>Venue</span><strong>${esc(o.eventVenue || 'Hamugembe, Bukoba, Kagera, Tanzania')}</strong></div>
             <div><span>Ticket Holder</span><strong>${esc(fullName(o))}</strong></div>
             <div><span>Number of Tickets</span><strong>${tickets.length} ${ticketsWord(tickets.length)}</strong></div>
-            <div><span>${isTest ? 'Test Total (not charged)' : (isComp ? 'Order Type' : 'Total Paid')}</span><strong>${isComp ? 'Complimentary' : fmtTZS(paidTotal)}</strong></div>
+            <div><span>${isComp ? 'Order Type' : 'Total Paid'}</span><strong>${isComp ? 'Complimentary' : fmtTZS(paidTotal)}</strong></div>
           </div>
           <ul class="confirm-items">
             ${(o.items || []).map((it) => `<li><span>${it.qty} × ${esc(it.categoryName)}</span><b>${isComp ? 'Complimentary' : `${fmtTZS(it.unitPriceTZS)} each · ${fmtTZS(it.lineTotalTZS)}`}</b></li>`).join('')}
@@ -333,7 +323,7 @@
 
         <div class="confirm-warning" role="alert">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.2v.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-          <p>${esc(isTest ? TEST_WARNING_TEXT : WARNING_TEXT)}</p>
+          <p>${esc(WARNING_TEXT)}</p>
         </div>
 
         <div class="confirm-actions">
